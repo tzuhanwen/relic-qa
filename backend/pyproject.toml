@@ -1,7 +1,7 @@
 [tool.poetry]
-name = "relic-qa"
+name = "relic-qa-backend"
 version = "0.1.0"
-description = "Minimal Relic Code QA system"
+description = "backend for relic-qa"
 authors = ["Adam Wen"]
 package-mode = false
 
@@ -10,4 +10,5 @@ python = "^3.11"
 dotenv = "^0.9.9"
 fastapi = "^0.110"
 uvicorn = { extras = ["standard"], version = "^0.30" }
-relic_qa = { path = "../relic_qa" }
+relic_qa = { path = "../qa_core" }
+pydantic = "^2.12.4"

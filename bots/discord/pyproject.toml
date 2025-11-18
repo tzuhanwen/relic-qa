@@ -1,5 +1,5 @@
 [tool.poetry]
-name = "relic-qa"
+name = "relic-qa-bot"
 version = "0.1.0"
 description = "discord bot for relic-qa"
 authors = ["Adam Wen"]
