@@ -3,14 +3,13 @@ name = "relic-qa"
 version = "0.1.0"
 description = "discord bot for relic-qa"
 authors = ["Adam Wen"]
-
-readme = "README.md"
-packages = [{ include = "relic_qa" }]
+package-mode = false
 
 [tool.poetry.dependencies]
 python = "^3.11"
 dotenv = "^0.9.9"
 discord = "^2.3.2"
+requests = "^2.32.5"
 
 [tool.poetry.group.dev.dependencies]
 black = "^24.0"

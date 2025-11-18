@@ -5,6 +5,13 @@ import requests
 from discord.ext import commands
 from dotenv import load_dotenv
 
+level = os.getenv("LOG_LEVEL", "INFO")
+level_int = getattr(logging, level.upper())
+
+logging.basicConfig(
+    level=level_int,
+    format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+)
 logger = logging.getLogger(__name__)
 
 load_dotenv()
@@ -15,16 +22,22 @@ if DISCORD_BOT_TOKEN is None:
 if FASTAPI_ENDPOINT is None:
     raise RuntimeError("env parameters need to be set")
 
+logger.debug("env loaded")
+
 bot = commands.Bot(command_prefix="!", intents=discord.Intents.all())
+
+logger.debug("bot created")
 
 
 @bot.event
 async def on_ready():
-    print(f"Bot ready: {bot.user}")
+    logger.info(f"Bot ready: {bot.user}")
 
 
 @bot.event
 async def on_message(message: discord.Message):
+
+    logger.info(f"on_message, {message.author=}")
 
     if message.author.bot:
         return
@@ -63,5 +76,7 @@ async def on_message(message: discord.Message):
 
     await bot.process_commands(message)
 
+
+logger.debug("bot set, starting...")
 
 bot.run(DISCORD_BOT_TOKEN)

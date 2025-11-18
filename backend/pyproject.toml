@@ -3,30 +3,11 @@ name = "relic-qa"
 version = "0.1.0"
 description = "Minimal Relic Code QA system"
 authors = ["Adam Wen"]
-
-readme = "README.md"
-packages = [{ include = "relic_qa" }]
+package-mode = false
 
 [tool.poetry.dependencies]
 python = "^3.11"
-
-chromadb = "^0.5"
-sentence-transformers = "^3.0"
-click = "8.1.7"
-typer = "^0.15.2"
-
-langchain-groq = "^1.0.1"
-langchain-community = "^0.4.1"
-langchain-core = "^1.0.5"
-langchain-text-splitters = "^1.0.0"
-unstructured = "^0.18.20"
 dotenv = "^0.9.9"
-langchain-huggingface = "^1.0.1"
-
-[tool.poetry.group.dev.dependencies]
-black = "^24.0"
-ruff = "^0.6"
-pytest = "^8.0"
-
-[tool.poetry.scripts]
-relic-qa = "relic_qa.app:app"
+fastapi = "^0.110"
+uvicorn = { extras = ["standard"], version = "^0.30" }
+relic_qa = { path = "../relic_qa" }
