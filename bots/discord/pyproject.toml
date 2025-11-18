@@ -1,0 +1,18 @@
+[tool.poetry]
+name = "relic-qa"
+version = "0.1.0"
+description = "discord bot for relic-qa"
+authors = ["Adam Wen"]
+
+readme = "README.md"
+packages = [{ include = "relic_qa" }]
+
+[tool.poetry.dependencies]
+python = "^3.11"
+dotenv = "^0.9.9"
+discord = "^2.3.2"
+
+[tool.poetry.group.dev.dependencies]
+black = "^24.0"
+ruff = "^0.6"
+pytest = "^8.0"
