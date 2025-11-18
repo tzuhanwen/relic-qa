@@ -18,6 +18,6 @@ def root():
 @app.post("/llm")
 async def llm(payload: LLMPayload):
 
-    qa = load_qa_chain()
+    qa = load_qa_chain("relic")
     answer = qa.invoke(payload.query)
     return {"reply": answer}

@@ -53,11 +53,7 @@ async def on_message(message: discord.Message):
         username = message.author.display_name
 
         payload = {
-            "user_id": str(message.author.id),
-            "username": username,
-            "guild_id": str(message.guild.id) if message.guild else None,
-            "channel_id": str(message.channel.id),
-            "content": cleaned,
+            "query": cleaned,
         }
 
         logger.info(f"mentioned in message: {cleaned=}, {payload=}")
