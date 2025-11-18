@@ -3,31 +3,40 @@ import os
 from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_community.vectorstores import Chroma
 from langchain_core.runnables import RunnablePassthrough
+from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_groq import ChatGroq
+
+from .vector_db import ChromaHTTPClient, Retriever
 
 load_dotenv()
 
 
-def load_qa_chain(persist_dir: str = "relic_index"):
+def load_qa_chain(db_collection: str):
+
+    GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+    if GROQ_API_KEY is None:
+        raise RuntimeError("env parameters need to be set")
+
+    CHROMA_DB_URL = os.getenv("CHROMA_DB_URL")
+    if CHROMA_DB_URL is None:
+        raise RuntimeError("env parameters need to be set")
+
     # 1. Embeddings + Vector Store
     embed = HuggingFaceEmbeddings(
         model_name="sentence-transformers/all-MiniLM-L6-v2",
         model_kwargs={"device": "cpu"},
     )
 
-    db = Chroma(
-        persist_directory=persist_dir,
-        embedding_function=embed,
+    vector_db_client = ChromaHTTPClient(CHROMA_DB_URL, db_collection)
+    retriever = Retriever(
+        vector_db_client,
+        embed,
     )
-
-    retriever = db.as_retriever(search_kwargs={"k": 4})
 
     llm = ChatGroq(
         model="meta-llama/llama-4-scout-17b-16e-instruct",
-        api_key=os.environ["GROQ_API_KEY"],
+        api_key=GROQ_API_KEY,
         temperature=0.1,
     )
 

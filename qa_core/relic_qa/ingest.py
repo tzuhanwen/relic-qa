@@ -1,10 +1,42 @@
-from langchain_community.document_loaders import DirectoryLoader
+import os
+
+from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 
-def load_relic_code(relic_path: str):
+class SimpleDirectoryLoader:
+    def __init__(self, root: str, suffixes=("txt", "md")):
+        self.root = root
+        self.suffixes = suffixes
+
+    def load(self) -> list[Document]:
+        docs = []
+
+        for dirpath, _, filenames in os.walk(self.root):
+            for fname in filenames:
+                if not fname.lower().endswith(self.suffixes):
+                    continue
+
+                path = os.path.join(dirpath, fname)
+                with open(path, "r", encoding="utf-8") as f:
+                    text = f.read()
+
+                docs.append(
+                    Document(
+                        page_content=text,
+                        metadata={
+                            "source": path,
+                            "filename": fname,
+                        },
+                    )
+                )
+
+        return docs
+
+
+def load_codes(path: str):
     """Load all .py files under relic/ directory."""
-    loader = DirectoryLoader(relic_path, glob="**/*.py")
+    loader = SimpleDirectoryLoader(path, suffixes=("py",))
     docs = loader.load()
 
     splitter = RecursiveCharacterTextSplitter(

@@ -8,14 +8,11 @@ packages = [{ include = "relic_qa" }]
 [tool.poetry.dependencies]
 python = "^3.11"
 
-chromadb = "^0.5"
 sentence-transformers = "^3.0"
 
 langchain-groq = "^1.0.1"
-langchain-community = "^0.4.1"
 langchain-core = "^1.0.5"
 langchain-text-splitters = "^1.0.0"
-unstructured = "^0.18.20"
 dotenv = "^0.9.9"
 langchain-huggingface = "^1.0.1"
 

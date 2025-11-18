@@ -9,4 +9,4 @@ WORKDIR /app/backend
 RUN pip install --no-cache-dir poetry && \
     poetry install --no-root --no-interaction --no-ansi
 
-CMD ["poetry", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["poetry", "run", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080"]
