@@ -34,10 +34,6 @@ loggers:
     level: "DEBUG"
     propagate: true
 
-  backend: 
-    level: "DEBUG"
-    propagate: true
-
   uvicorn: 
     level: "DEBUG"
     propagate: true

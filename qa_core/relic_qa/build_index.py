@@ -1,3 +1,4 @@
+from argparse import ArgumentParser
 import os
 import logging
 import logging.config
@@ -56,13 +57,16 @@ def build_index(
 
 if __name__ == "__main__":
 
-    logging_config = yaml.safe_load(Path("logging_configs.yaml").read_text())
+    arg_parser = ArgumentParser()
+    arg_parser.add_argument("code_position")
+    args = arg_parser.parse_args()
+
+    logging_config_path = Path(__file__).parent / "logging_configs.yaml"
+    logging_config = yaml.safe_load(logging_config_path.read_text())
     logging.config.dictConfig(logging_config)
 
-    relic_path = "../relic/relic"
-    logger.info(f"Loading code from: {relic_path}")
-
-    chunks = load_codes(relic_path)
+    logger.info(f"Loading code from: {args.code_position}")
+    chunks = load_codes(args.code_position)
 
     try:
         build_index(chunks, "local", "codes", "relic", force_reset=True)
