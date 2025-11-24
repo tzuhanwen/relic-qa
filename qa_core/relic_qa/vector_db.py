@@ -1,7 +1,8 @@
-from typing import Any, Callable
+from typing import Any
 
-from langchain_core.runnables import RunnableConfig
 import httpx
+
+from .bases import EmbedFn
 
 
 class ChromaHTTPClient:
@@ -42,13 +43,13 @@ class ChromaHTTPClient:
 
 class Retriever:
     def __init__(
-        self, chroma_client: ChromaHTTPClient, embed_fn, num_results: int = 5
+        self, chroma_client: ChromaHTTPClient, embed_fn: EmbedFn, num_results: int = 5
     ) -> None:
         self.chroma = chroma_client
         self.embed = embed_fn
         self.num_results = num_results
 
-    def invoke(self, query: str, config: RunnableConfig | None = None):
+    def __call__(self, query: str):
         vec = self.embed([query])[0]
         result = self.chroma.query(vec, n_results=self.num_results)
 
@@ -60,9 +61,9 @@ class Retriever:
 
 
 def add_texts(
-    chroma: ChromaHTTPClient,
-    embed_fn: Callable[[list[str]], list[list[float]]],
     texts: list[str],
+    embed_fn: EmbedFn,
+    chroma: ChromaHTTPClient,
 ):
     embed_vectors = embed_fn(texts)
     ids = [f"id-{i}" for i in range(len(texts))]

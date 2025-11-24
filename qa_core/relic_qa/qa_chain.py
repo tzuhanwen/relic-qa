@@ -3,16 +3,20 @@ import os
 from dotenv import load_dotenv
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from langchain_core.runnables import RunnablePassthrough
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_core.runnables import RunnableLambda, RunnablePassthrough
 from langchain_groq import ChatGroq
 
 from .vector_db import ChromaHTTPClient, Retriever
+from .embedder import DataHouse
 
 load_dotenv()
 
 
 def load_qa_chain(db_collection: str):
+
+    EMBEDDER_URL = os.getenv("EMBEDDER_URL")
+    if EMBEDDER_URL is None:
+        raise RuntimeError("env parameters need to be set")
 
     GROQ_API_KEY = os.getenv("GROQ_API_KEY")
     if GROQ_API_KEY is None:
@@ -22,16 +26,12 @@ def load_qa_chain(db_collection: str):
     if CHROMA_DB_URL is None:
         raise RuntimeError("env parameters need to be set")
 
-    # 1. Embeddings + Vector Store
-    embed = HuggingFaceEmbeddings(
-        model_name="sentence-transformers/all-MiniLM-L6-v2",
-        model_kwargs={"device": "cpu"},
-    )
+    embedder = DataHouse(EMBEDDER_URL)
 
     vector_db_client = ChromaHTTPClient(CHROMA_DB_URL, db_collection)
     retriever = Retriever(
         vector_db_client,
-        embed,
+        embedder,
     )
 
     llm = ChatGroq(
@@ -52,7 +52,7 @@ def load_qa_chain(db_collection: str):
 
     # 4. LCEL pipeline（正式的 2.0 寫法）
     chain = (
-        {"context": retriever, "question": RunnablePassthrough()}
+        {"context": RunnableLambda(retriever), "question": RunnablePassthrough()}
         | prompt
         | llm
         | StrOutputParser()

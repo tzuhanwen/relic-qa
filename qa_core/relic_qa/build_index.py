@@ -2,9 +2,9 @@ import os
 import logging
 from dotenv import load_dotenv
 
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_core.documents import Document
 
+from .embedder import DataHouse
 from .ingest import load_codes
 from .vector_db import ChromaHTTPClient, add_texts
 
@@ -19,19 +19,18 @@ def build_index(chunks: list[Document], db_collection: str):
     if CHROMA_DB_URL is None:
         raise RuntimeError("env parameters need to be set")
 
-    logger.info(f"Total chunks: {len(chunks)}")
+    EMBEDDER_URL = os.getenv("EMBEDDER_URL")
+    if EMBEDDER_URL is None:
+        raise RuntimeError("env parameters need to be set")
 
-    embed = HuggingFaceEmbeddings(
-        model_name="sentence-transformers/all-MiniLM-L6-v2",
-        model_kwargs={"device": "cpu"},
-    )
+    embedder = DataHouse(EMBEDDER_URL)
 
     logger.info("Building index...")
     vector_db_client = ChromaHTTPClient(CHROMA_DB_URL, db_collection)
     add_texts(
-        vector_db_client,
-        embed.embed_documents,
         [chunk.page_content for chunk in chunks],
+        embedder,
+        vector_db_client,
     )
 
     logger.info(f"Index saved to: {db_collection}")
