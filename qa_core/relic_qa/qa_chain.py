@@ -6,7 +6,8 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnableLambda, RunnablePassthrough
 from langchain_groq import ChatGroq
 
-from .vector_db import ChromaHTTPClient, Retriever
+from .vector_db.chroma import ChromaCollections
+from .vector_db.utils import Retriever
 from .embedder import DataHouse
 
 load_dotenv()
@@ -27,12 +28,10 @@ def load_qa_chain(db_collection: str):
         raise RuntimeError("env parameters need to be set")
 
     embedder = DataHouse(EMBEDDER_URL)
-
-    vector_db_client = ChromaHTTPClient(CHROMA_DB_URL, db_collection)
-    retriever = Retriever(
-        vector_db_client,
-        embedder,
+    vector_collection = ChromaCollections(CHROMA_DB_URL, "local", "codes").ensure(
+        db_collection
     )
+    retriever = Retriever(vector_collection, embedder)
 
     llm = ChatGroq(
         model="meta-llama/llama-4-scout-17b-16e-instruct",
@@ -42,11 +41,11 @@ def load_qa_chain(db_collection: str):
 
     # 3. Prompt（2.0 必寫）
     prompt = ChatPromptTemplate.from_template(
-        "You are a helpful QA assistant."
-        "Use the following context to answer the user's question."
-        "Context:"
+        "You are a helpful QA assistant. "
+        "Use the following context to answer the user's question. "
+        "Context: "
         "{context}"
-        "Question:"
+        "Question: "
         "{question}"
     )
 

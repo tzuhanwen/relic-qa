@@ -1,19 +1,32 @@
 import os
 import logging
-from dotenv import load_dotenv
+import logging.config
+from httpx import HTTPStatusError
+from pathlib import Path
+from typing import Iterable
 
+import yaml
+from dotenv import load_dotenv
 from langchain_core.documents import Document
 
 from .embedder import DataHouse
 from .ingest import load_codes
-from .vector_db import ChromaHTTPClient, add_texts
+from .vector_db import add_texts
+from .vector_db.chroma import ChromaCollections
+from .embedder import DataHouse
 
 logger = logging.getLogger(__name__)
 
 load_dotenv()
 
 
-def build_index(chunks: list[Document], db_collection: str):
+def build_index(
+    chunks: Iterable[str],
+    tenant_name: str,
+    database_name: str,
+    collection_name: str,
+    force_reset: bool = False,
+):
 
     CHROMA_DB_URL = os.getenv("CHROMA_DB_URL")
     if CHROMA_DB_URL is None:
@@ -26,20 +39,35 @@ def build_index(chunks: list[Document], db_collection: str):
     embedder = DataHouse(EMBEDDER_URL)
 
     logger.info("Building index...")
-    vector_db_client = ChromaHTTPClient(CHROMA_DB_URL, db_collection)
+    collections = ChromaCollections(CHROMA_DB_URL, tenant_name, database_name)
+
+    if force_reset:
+        collections.delete_collection(collection_name)
+
+    collection = collections.ensure(collection_name)
+
     add_texts(
-        [chunk.page_content for chunk in chunks],
+        [chunk for chunk in chunks],
         embedder,
-        vector_db_client,
+        collection,
     )
 
-    logger.info(f"Index saved to: {db_collection}")
+    logger.info(f"Index saved to db: {tenant_name}/{database_name}/{collection_name}")
 
 
 if __name__ == "__main__":
 
+    logging_config = yaml.safe_load(Path("logging_configs.yaml").read_text())
+    logging.config.dictConfig(logging_config)
+
     relic_path = "../relic/relic"
-    print(f"Loading code from: {relic_path}")
+    logger.info(f"Loading code from: {relic_path}")
+
     chunks = load_codes(relic_path)
 
-    build_index(chunks, "relic_code")
+    try:
+        build_index(chunks, "local", "codes", "relic", force_reset=True)
+    except HTTPStatusError as e:
+
+        res = e.response
+        logger.error(f"{res.status_code}: {res.text}")

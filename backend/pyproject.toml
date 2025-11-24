@@ -10,5 +10,7 @@ python = "^3.11"
 dotenv = "^0.9.9"
 fastapi = "^0.110"
 uvicorn = { extras = ["standard"], version = "^0.30" }
-relic_qa = { path = "../qa_core" }
+relic_qa = { path = "../qa_core", develop = true }
 pydantic = "^2.12.4"
+rich = "^14.2.0"
+yarl = "^1.22.0"

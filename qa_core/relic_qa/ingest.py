@@ -1,4 +1,5 @@
 import os
+from typing import Generator
 
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -34,7 +35,7 @@ class SimpleDirectoryLoader:
         return docs
 
 
-def load_codes(path: str):
+def load_codes(path: str) -> Generator[str, None, None]:
     """Load all .py files under relic/ directory."""
     loader = SimpleDirectoryLoader(path, suffixes=("py",))
     docs = loader.load()
@@ -45,5 +46,5 @@ def load_codes(path: str):
         separators=["\n\n", "\n", " ", ""],
     )
 
-    chunks = splitter.split_documents(docs)
-    return chunks
+    for document in splitter.split_documents(docs):
+        yield document.page_content
