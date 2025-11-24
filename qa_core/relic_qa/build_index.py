@@ -7,7 +7,6 @@ from typing import Iterable
 
 import yaml
 from dotenv import load_dotenv
-from langchain_core.documents import Document
 
 from .embedder import DataHouse
 from .ingest import load_codes

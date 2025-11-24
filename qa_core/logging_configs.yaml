@@ -1,0 +1,52 @@
+version: 1
+
+formatters:
+  default:
+    format: "%(asctime)s | %(levelname)-8s | %(name)s:%(lineno)d | %(message)s"
+    datefmt: "%y%m%d %H:%M:%S"
+
+  rich: 
+    format: "%(name)s:%(lineno)d | %(message)s"
+    datefmt: "%y%m%d %H:%M:%S"
+        
+
+handlers:
+  default:
+    class: "logging.StreamHandler"
+    formatter: "default"
+
+  console:
+    class: "rich.logging.RichHandler"
+    formatter: "rich"
+    rich_tracebacks: True
+    tracebacks_show_locals: True
+
+root: 
+  handlers: ["default"]
+  level: "INFO"
+  
+loggers:
+  __main__:
+    level: "DEBUG"
+    propagate: true
+
+  relic_qa: 
+    level: "DEBUG"
+    propagate: true
+
+  backend: 
+    level: "DEBUG"
+    propagate: true
+
+  uvicorn: 
+    level: "DEBUG"
+    propagate: true
+  
+  # httpcore:
+  #   level: "DEBUG"
+  #   propagate: true
+
+  httpx:
+    level: "DEBUG"
+    propagate: true
+  
