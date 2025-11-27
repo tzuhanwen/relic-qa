@@ -1,0 +1,25 @@
+services:
+  discord_bot:
+    build: bots/discord
+    environment:
+      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
+      - BACKEND_ENDPOINT=http://backend:8000
+  backend:
+    build:
+      context: .
+      dockerfile: "Dockerfile.backend"
+    ports:
+      - 8000:8000
+    environment:
+      - INTENT_EMBEDDER_URL=http://embedders:6000
+      - EMBEDDER_URL=http://embedders:6000
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - CHROMA_DB_URL=http://chroma:5000
+  embedders:
+    build: embedders
+    ports:
+      - 6000:8000
+  chroma:
+    image: chromadb/chroma
+    ports:
+      - 5000:5000

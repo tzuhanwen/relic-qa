@@ -11,15 +11,16 @@ level_int = getattr(logging, level.upper())
 logging.basicConfig(
     level=level_int,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    datefmt="%y%m%d %H:%M:%S",
 )
 logger = logging.getLogger(__name__)
 
 load_dotenv()
-FASTAPI_ENDPOINT = os.getenv("FASTAPI_ENDPOINT")
+BACKEND_ENDPOINT = os.getenv("BACKEND_ENDPOINT")
 DISCORD_BOT_TOKEN = os.getenv("DISCORD_BOT_TOKEN")
 if DISCORD_BOT_TOKEN is None:
     raise RuntimeError("env parameters need to be set")
-if FASTAPI_ENDPOINT is None:
+if BACKEND_ENDPOINT is None:
     raise RuntimeError("env parameters need to be set")
 
 logger.debug("env loaded")
@@ -59,7 +60,7 @@ async def on_message(message: discord.Message):
         logger.info(f"mentioned in message: {cleaned=}, {payload=}")
 
         try:
-            res = requests.post(FASTAPI_ENDPOINT, json=payload)
+            res = requests.post(BACKEND_ENDPOINT, json=payload)
             reply = res.json().get("reply")
             if reply is None:
                 reply = "can't get reply from response of FastAPI"

@@ -1,0 +1,66 @@
+# =====================
+# 基本垃圾檔案
+# =====================
+*.log
+*.tmp
+*.swp
+*.swo
+*.DS_Store
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtualenv
+.venv/
+venv/
+env/
+
+# =====================
+# Git / VCS
+# =====================
+.git/
+.gitignore
+
+# =====================
+# IDE 輔助
+# =====================
+.vscode/
+.idea/
+*.iml
+
+# =====================
+# Build / Dist
+# =====================
+dist/
+build/
+*.egg-info/
+
+# =====================
+# Docker 自己的東西
+# =====================
+Dockerfile*
+docker-compose*.yml
+
+# =====================
+# Secret / local config
+# =====================
+.env
+*.env.local
+*.secret
+*.key
+*.pem
+
+# =====================
+# Node（如果你的 repo 有前端）
+# =====================
+node_modules/
+
+# =====================
+# 專案裡沒必要給 Docker 的大型資料
+# =====================
+data/
+datasets/
+checkpoints/
+models/
