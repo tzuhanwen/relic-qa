@@ -1,13 +1,52 @@
-FROM python:3.11-slim
+# ---------- builder ----------
+FROM python:3.11 AS builder
 
 WORKDIR /app
 
-COPY backend/ backend/
+RUN pip install --no-cache-dir "poetry>=1.6,<2.0" && poetry --version
+
+
+WORKDIR /app/qa_core
+
+COPY qa_core/pyproject.toml qa_core/poetry.lock* ./
+
+RUN poetry export -f requirements.txt -o requirements.txt
+
+RUN pip install --no-cache-dir \
+    --target=/app/python_packages \
+    -r requirements.txt
+
+
+WORKDIR /app
+
 COPY qa_core/ qa_core/
 
 WORKDIR /app/backend
 
-RUN pip install --no-cache-dir poetry && \
-    poetry install --no-root --no-interaction --no-ansi
+COPY backend/pyproject.toml backend/poetry.lock* ./
 
-CMD ["poetry", "run", "python", "run.py"]
+RUN poetry export -f requirements.txt -o requirements.txt --without-hashes
+
+RUN pip install --no-cache-dir \
+    --target=/app/python_packages \
+    -r requirements.txt
+
+
+# ---------- runtime ----------
+FROM python:3.11-slim
+
+# Copy site-packages from builder
+COPY --from=builder /app/python_packages /opt/python
+
+# Add to PYTHONPATH so model.py can import
+ENV PYTHONPATH="/opt/python"
+
+
+WORKDIR /app
+
+COPY backend/ backend/
+
+
+WORKDIR /app/backend
+
+CMD ["python", "run.py"]
