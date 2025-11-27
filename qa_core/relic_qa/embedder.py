@@ -1,6 +1,4 @@
 import logging
-import textwrap
-from typing import Sequence
 
 import httpx
 
@@ -34,6 +32,21 @@ class DataHouse(Embedder):
         embeddings = [
             httpx.post(f"{self.url}/embed", json={"corpus": text}).json()["embedding"]
             for text in texts
+        ]
+
+        return embeddings
+
+
+class IntentDescriptor(Embedder):
+
+    def __init__(self, url: str):
+        self.url = url
+
+    def __call__(self, texts: list[str]) -> list[list[float]]:
+        super().__call__(texts)
+
+        embeddings = httpx.post(f"{self.url}/embed", json={"texts": texts}).json()[
+            "embeddings"
         ]
 
         return embeddings

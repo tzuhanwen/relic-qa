@@ -19,5 +19,6 @@ def root():
 async def llm(payload: LLMPayload):
 
     qa = load_qa_chain("relic")
-    answer = qa.invoke(payload.query)
+    # answer = qa.invoke(payload.query)
+    answer = qa.invoke([payload.query])
     return {"reply": answer}
