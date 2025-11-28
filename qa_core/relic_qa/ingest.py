@@ -1,41 +1,47 @@
-import os
+import logging
+from pathlib import Path
 from typing import Generator
 
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+logger = logging.getLogger(__name__)
+
 
 class SimpleDirectoryLoader:
-    def __init__(self, root: str, suffixes=("txt", "md")):
-        self.root = root
-        self.suffixes = suffixes
+    def __init__(self, root: str, suffixes: tuple[str, ...] = ("txt", "md")):
+        self.root = Path(root).resolve()
+        self.suffixes = self._process_suffixes(suffixes)
 
-    def load(self) -> list[Document]:
-        docs = []
+    @staticmethod
+    def _process_suffixes(suffixes: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(
+            f".{suffix}" if not suffix.startswith(".") else suffix
+            for suffix in suffixes
+        )
 
-        for dirpath, _, filenames in os.walk(self.root):
-            for fname in filenames:
-                if not fname.lower().endswith(self.suffixes):
-                    continue
+    def load(self) -> Generator[Document, None, None]:
+        num_aggregated_files = 0
+        for path in self.root.rglob("*"):
+            suffix = path.suffix.lower()
+            if suffix in self.suffixes:
+                logger.debug(f"detected file `{path=}`")
+                num_aggregated_files += 1
 
-                path = os.path.join(dirpath, fname)
-                with open(path, "r", encoding="utf-8") as f:
-                    text = f.read()
+                text = path.read_text()
 
-                docs.append(
-                    Document(
-                        page_content=text,
-                        metadata={
-                            "source": path,
-                            "filename": fname,
-                        },
-                    )
+                yield Document(
+                    page_content=text,
+                    metadata={
+                        "source": path.absolute().as_posix(),
+                        "filename": path.name,
+                    },
                 )
 
-        return docs
+        logger.info(f"Loaded {num_aggregated_files} files in `{self.root}`.")
 
 
-def load_codes(path: str) -> Generator[str, None, None]:
+def load_codes(path: str) -> Generator[Document, None, None]:
     """Load all .py files under relic/ directory."""
     loader = SimpleDirectoryLoader(path, suffixes=("py",))
     docs = loader.load()
@@ -47,4 +53,4 @@ def load_codes(path: str) -> Generator[str, None, None]:
     )
 
     for document in splitter.split_documents(docs):
-        yield document.page_content
+        yield document

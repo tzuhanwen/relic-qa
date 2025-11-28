@@ -1,8 +1,9 @@
 import logging
 from yarl import URL
-from typing import Any, TypeAlias
+from typing import Any, Literal, Sequence, TypeAlias
 
 import httpx
+from pydantic import BaseModel
 from httpx import HTTPStatusError
 
 CollectionId: TypeAlias = str
@@ -75,8 +76,8 @@ class ChromaCollections:
     def __init__(
         self,
         base_url: str,
-        tenant: str,
-        database: str,
+        tenant: str = "default_tenant",
+        database: str = "default_database",
         timeout: float = 10.0,
         version: str = "v2",
     ) -> None:
@@ -145,6 +146,22 @@ class ChromaCollections:
         return False
 
 
+class QueryResult(BaseModel):
+    ids: list[list[str]]
+    included: (
+        list[
+            Literal["documents", "embeddings", "metadatas", "distances", "uris", "data"]
+        ]
+        | None
+    ) = None
+    embeddings: list[list[Sequence[float]]] | None = None
+    documents: list[list[str]] | None = None
+    uris: list[list[str]] | None = None
+    data: list[Any] | None = None
+    metadatas: list[list[dict[str, Any]]] | None = None
+    distances: list[list[float]] | None = None
+
+
 class ChromaCollection:
 
     def __init__(
@@ -172,7 +189,7 @@ class ChromaCollection:
         self,
         ids: list[str],
         documents: list[str],
-        embeddings: list[list[float]],
+        embeddings: list[Sequence[float]],
         metadatas: list[dict] | None = None,
     ) -> Any:
         """Add vectors to Chroma"""
@@ -194,14 +211,23 @@ class ChromaCollection:
         res.raise_for_status()
         return res.json()
 
-    def query(self, embeddings: list[list[float]], n_results: int = 5):
-        payload = {"query_embeddings": embeddings, "n_results": n_results}
+    def query(
+        self,
+        query_embeddings: list[Sequence[float]],
+        n_results: int = 5,
+        include=["metadatas", "documents", "distances"],
+    ) -> QueryResult:
+        payload = {
+            "query_embeddings": query_embeddings,
+            "n_results": n_results,
+            "include": include,
+        }
         res = httpx.post(str(self._collection_prefix / "query"), json=payload)
 
         if res.status_code > 200:
             logger.error(res)
 
-        return res.json()
+        return QueryResult.model_validate_json(res.content)
 
     def count(self) -> int | None:
         res = httpx.get(str(self._collection_prefix / "count"))

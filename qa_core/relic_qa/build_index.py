@@ -8,12 +8,12 @@ from typing import Iterable
 
 import yaml
 from dotenv import load_dotenv
+from langchain_core.documents import Document
 
-from .embedder import DataHouse
 from .ingest import load_codes
-from .vector_db import add_texts
+from .rag.utils import add_texts
 from .vector_db.chroma import ChromaCollections
-from .embedder import DataHouse
+from .embedder import SelfImplemented
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ load_dotenv()
 
 
 def build_index(
-    chunks: Iterable[str],
+    chunks: Iterable[Document],
     tenant_name: str,
     database_name: str,
     collection_name: str,
@@ -36,7 +36,11 @@ def build_index(
     if EMBEDDER_URL is None:
         raise RuntimeError("env parameters need to be set")
 
-    embedder = DataHouse(EMBEDDER_URL)
+    EMBEDDER_MODEL = os.getenv("EMBEDDER_MODEL")
+    if EMBEDDER_MODEL is None:
+        raise RuntimeError("env parameters need to be set")
+
+    embedder = SelfImplemented(EMBEDDER_URL, EMBEDDER_MODEL)
 
     logger.info("Building index...")
     collections = ChromaCollections(CHROMA_DB_URL, tenant_name, database_name)
@@ -47,7 +51,7 @@ def build_index(
     collection = collections.ensure(collection_name)
 
     add_texts(
-        [chunk for chunk in chunks],
+        chunks,
         embedder,
         collection,
     )
@@ -69,7 +73,9 @@ if __name__ == "__main__":
     chunks = load_codes(args.code_position)
 
     try:
-        build_index(chunks, "local", "codes", "relic", force_reset=True)
+        build_index(
+            chunks, "default_tenant", "knowledgebase", "codes", force_reset=True
+        )
     except HTTPStatusError as e:
 
         res = e.response

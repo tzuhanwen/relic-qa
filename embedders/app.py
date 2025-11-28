@@ -1,10 +1,21 @@
+import os
+
 from fastapi import FastAPI
 from pydantic import BaseModel
 from sentence_transformers import SentenceTransformer
 
+from dotenv import load_dotenv
+
+load_dotenv()
+
 app = FastAPI()
 
-model = SentenceTransformer("all-MiniLM-L6-v2")
+EMBEDDER_MODEL = os.getenv("EMBEDDER_MODEL")
+if EMBEDDER_MODEL is None:
+    raise RuntimeError("env parameters need to be set")
+
+
+model = SentenceTransformer(EMBEDDER_MODEL)
 
 
 class EmbedRequest(BaseModel):
