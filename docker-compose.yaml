@@ -3,20 +3,25 @@ services:
     build: bots/discord/
     environment:
       - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
-      - BACKEND_ENDPOINT=http://backend:8000/llm
+      - BACKEND_ENDPOINT=http://backend:8000/
+      - DISCORD_DATA_DIR=/data
+    volumes:
+      - ./compose/discord/volume:/data
   backend:
     build:
       context: .
       dockerfile: "Dockerfile.backend"
+    ports:
+      - 8000:8000
     environment:
       - INTENT_EMBEDDER_URL=http://embedders:8000
       - EMBEDDER_URL=http://embedders:8000
       - EMBEDDER_MODEL=${EMBEDDER_MODEL}
-      - GROQ_API_KEY=${GROQ_API_KEY}
-      - CHROMA_DB_URL=http://chroma:8000
-      - LOG_DIR=/data
+      - LLM_API_KEY=${GROQ_API_KEY}
+      - VECTOR_DB_URL=http://chroma:8000
+      - SAVE_DIR=/data
     volumes:
-      - ./compose/backend/data:/data
+      - ./compose/backend/volume/data:/data
   embedders:
     build: embedders/
     ports:

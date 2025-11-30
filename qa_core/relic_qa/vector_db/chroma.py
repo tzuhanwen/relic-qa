@@ -21,6 +21,7 @@ class ChromaHttp:
         self.base_url = base_url
         self.timeout = timeout
         self.version = version
+        self.httpx = httpx.AsyncClient()
 
     @property
     def url_prefix(self) -> URL:
@@ -37,14 +38,16 @@ class _SimpleHierarchyManager:
         self.endpoint_path = endpoint_path
         self.chroma = chroma
 
-    def _create(self, name: str):
+    def _create_sync(self, name: str):
         res = httpx.post(
             str(self.chroma.url_prefix / self.endpoint_path), json={"name": name}
         )
         res.raise_for_status()
 
-    def exists(self, name: str) -> bool:
-        res = httpx.get(str(self.chroma.url_prefix / self.endpoint_path / name))
+    async def exists(self, name: str) -> bool:
+        res = await self.chroma.httpx.get(
+            str(self.chroma.url_prefix / self.endpoint_path / name)
+        )
         if res.is_success:
             return True
         if res.status_code == 404:
@@ -52,12 +55,37 @@ class _SimpleHierarchyManager:
         res.raise_for_status()
         return False
 
-    def ensure(self, name: str) -> bool:
+    def ensure_sync(self, name: str) -> bool:
         if self.exists(name):
             return True
 
         try:
-            self._create(name)
+            self._create_sync(name)
+        except HTTPStatusError as e:
+            res = e.response
+            if res.status_code == 409:
+                message = res.json()["message"]
+                logger.info(
+                    f"error `{res.status_code}` on create of "
+                    f"`{self.hierarchy_name}:{name}`: {message}"
+                )
+            else:
+                raise
+
+        return False
+
+    async def _create(self, name: str):
+        res = await self.chroma.httpx.post(
+            str(self.chroma.url_prefix / self.endpoint_path), json={"name": name}
+        )
+        res.raise_for_status()
+
+    async def ensure(self, name: str) -> bool:
+        if self.exists(name):
+            return True
+
+        try:
+            await self._create(name)
         except HTTPStatusError as e:
             res = e.response
             if res.status_code == 409:
@@ -75,23 +103,14 @@ class _SimpleHierarchyManager:
 class ChromaCollections:
     def __init__(
         self,
-        base_url: str,
-        tenant: str = "default_tenant",
-        database: str = "default_database",
-        timeout: float = 10.0,
-        version: str = "v2",
+        chroma: ChromaHttp,
+        tenant: str | None = None,
+        database: str | None = None,
     ) -> None:
 
-        self.base_url = base_url
-        self.tenant_name = tenant
-        self.db_name = database
-
-        chroma = ChromaHttp(
-            base_url,
-            timeout,
-            version,
-        )
         self.chroma = chroma
+        self.tenant_name = tenant if tenant else "default_tenant"
+        self.db_name = database if database else "default_database"
         self.tenant = _SimpleHierarchyManager("tenant", "tenants", chroma)
         self.database = _SimpleHierarchyManager(
             "database", f"tenants/{tenant}/databases", chroma
@@ -102,7 +121,7 @@ class ChromaCollections:
         db_prefix = self.chroma.url_prefix / self.database.endpoint_path
         return db_prefix / self.db_name / "collections"
 
-    def _create(self, collection_name: str) -> str:
+    def _create_sync(self, collection_name: str) -> str:
 
         payload = {
             "configuration": None,
@@ -120,23 +139,25 @@ class ChromaCollections:
         res.raise_for_status()
         return res.json()["id"]
 
-    def ensure(self, collection_name: str) -> "ChromaCollection":
-        self.tenant.ensure(self.tenant_name)
-        self.database.ensure(self.db_name)
+    def ensure_sync(self, collection_name: str) -> "ChromaCollection":
+        self.tenant.ensure_sync(self.tenant_name)
+        self.database.ensure_sync(self.db_name)
 
-        collection_id = self._create(collection_name)
+        collection_id = self._create_sync(collection_name)
 
         return ChromaCollection(
             collection_name, collection_id, self.tenant_name, self.db_name, self.chroma
         )
 
-    def list(self) -> list[dict[str, Any]]:
-        res = httpx.get(str(self._collections_path))
+    async def list(self) -> list[dict[str, Any]]:
+        res = await self.chroma.httpx.get(str(self._collections_path))
         res.raise_for_status()
         return res.json()
 
-    def delete_collection(self, collection_name: str) -> bool:
-        res = httpx.delete(str(self._collections_path / collection_name))
+    async def delete_collection(self, collection_name: str) -> bool:
+        res = await self.chroma.httpx.delete(
+            str(self._collections_path / collection_name)
+        )
         if res.is_success:
             return True
         if res.status_code == 404:
@@ -144,6 +165,34 @@ class ChromaCollections:
 
         res.raise_for_status()
         return False
+
+    async def _create(self, collection_name: str) -> str:
+
+        payload = {
+            "configuration": None,
+            "get_or_create": True,
+            "metadata": None,
+            "name": collection_name,
+            "schema": None,
+        }
+        db_prefix = self.chroma.url_prefix / self.database.endpoint_path
+        res = await self.chroma.httpx.post(
+            str(db_prefix / self.db_name / "collections"),
+            json=payload,
+        )
+
+        res.raise_for_status()
+        return res.json()["id"]
+
+    async def ensure(self, collection_name: str) -> "ChromaCollection":
+        await self.tenant.ensure(self.tenant_name)
+        await self.database.ensure(self.db_name)
+
+        collection_id = await self._create(collection_name)
+
+        return ChromaCollection(
+            collection_name, collection_id, self.tenant_name, self.db_name, self.chroma
+        )
 
 
 class QueryResult(BaseModel):
@@ -185,7 +234,67 @@ class ChromaCollection:
             / self.id
         )
 
-    def add(
+    async def add(
+        self,
+        ids: list[str],
+        documents: list[str],
+        embeddings: list[Sequence[float]],
+        metadatas: list[dict] | None = None,
+    ) -> Any:
+        """Add vectors to Chroma"""
+
+        payload = {
+            "ids": ids,
+            "documents": documents,
+            "embeddings": embeddings,
+        }
+
+        if metadatas:
+            payload["metadatas"] = metadatas
+
+        res = await self.chroma.httpx.post(
+            str(self._collection_prefix / "add"),
+            json=payload,
+            timeout=self.chroma.timeout,
+        )
+        res.raise_for_status()
+        return res.json()
+
+    async def query(
+        self,
+        query_embeddings: list[Sequence[float]],
+        n_results: int = 5,
+        include=["metadatas", "documents", "distances"],
+    ) -> QueryResult:
+        payload = {
+            "query_embeddings": query_embeddings,
+            "n_results": n_results,
+            "include": include,
+        }
+        res = await self.chroma.httpx.post(
+            str(self._collection_prefix / "query"), json=payload
+        )
+
+        if res.status_code > 200:
+            logger.error(res)
+
+        return QueryResult.model_validate_json(res.content)
+
+    async def count(self) -> int | None:
+        res = await self.chroma.httpx.get(str(self._collection_prefix / "count"))
+        if not res.is_success:
+            return None
+        return res.json()
+
+    async def drop(self):
+        """drop this collection"""
+
+        res = await self.chroma.httpx.delete(
+            str(self._collection_prefix.parent / self.collection)
+        )
+        res.raise_for_status()
+
+    def add_sync(
         self,
         ids: list[str],
         documents: list[str],
@@ -210,34 +319,3 @@ class ChromaCollection:
         )
         res.raise_for_status()
         return res.json()
-
-    def query(
-        self,
-        query_embeddings: list[Sequence[float]],
-        n_results: int = 5,
-        include=["metadatas", "documents", "distances"],
-    ) -> QueryResult:
-        payload = {
-            "query_embeddings": query_embeddings,
-            "n_results": n_results,
-            "include": include,
-        }
-        res = httpx.post(str(self._collection_prefix / "query"), json=payload)
-
-        if res.status_code > 200:
-            logger.error(res)
-
-        return QueryResult.model_validate_json(res.content)
-
-    def count(self) -> int | None:
-        res = httpx.get(str(self._collection_prefix / "count"))
-        if not res.is_success:
-            return None
-        return res.json()
-
-    def drop(self):
-        """drop this collection"""
-
-        res = httpx.delete(str(self._collection_prefix.parent / self.collection))
-        res.raise_for_status()
-        return res

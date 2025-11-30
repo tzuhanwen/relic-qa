@@ -5,14 +5,15 @@ import httpx
 from yarl import URL
 
 from .base_types import Embedder
+from .configs import EmbedderConfig
 
 logger = logging.getLogger(__name__)
 
 
 class FakeEmbedder(Embedder):
 
-    def __init__(self, url: str):
-        self.url = URL(url)
+    def __init__(self, config: EmbedderConfig) -> None:
+        self.config = config
 
     @property
     def model_name(self) -> str:
@@ -29,8 +30,8 @@ class FakeEmbedder(Embedder):
 # https://github.com/data-house/embedding-service/pkgs/container/embedding-service
 class DataHouse(Embedder):
 
-    def __init__(self, url: str):
-        self.url = URL(url)
+    def __init__(self, config: EmbedderConfig) -> None:
+        self.config = config
 
     @property
     def model_name(self) -> str:
@@ -40,7 +41,7 @@ class DataHouse(Embedder):
         super().__call__(texts)
 
         embeddings = [
-            httpx.post(str(self.url / "embed"), json={"corpus": text}).json()[
+            httpx.post(str(self.config.url / "embed"), json={"corpus": text}).json()[
                 "embedding"
             ]
             for text in texts
@@ -51,9 +52,11 @@ class DataHouse(Embedder):
 
 class SelfImplemented(Embedder):
 
-    def __init__(self, url: str, model_name: str) -> None:
-        self.url = URL(url)
-        self._model_name = model_name
+    def __init__(self, config: EmbedderConfig) -> None:
+        self.config = config
+        if config.model_name is None:
+            raise ValueError(f"model_name is needed for {self.__class__.__name__}")
+        self._model_name = config.model_name
 
     @property
     def model_name(self) -> str:
@@ -62,7 +65,7 @@ class SelfImplemented(Embedder):
     def __call__(self, texts: list[str]) -> list[Sequence[float]]:
         super().__call__(texts)
 
-        response = httpx.post(str(self.url / "embed"), json={"texts": texts})
+        response = httpx.post(str(self.config.url / "embed"), json={"texts": texts})
         if not response.is_success:
             logger.debug(f"{response.status_code=}, {response.text=}")
 

@@ -8,15 +8,20 @@ from langchain_core.runnables import (
     Runnable,
     RunnableLambda,
     RunnableBranch,
+    RunnableConfig,
     RunnableParallel,
     RunnablePassthrough,
     RunnableSerializable,
 )
+from langgraph.graph import StateGraph
+from pydantic import BaseModel
 
 from ..base_types import Embedder, Query
-from .rag_types import Decision
+from ..configs import AgentConfig
+from ..embedder import SelfImplemented
+from ..llm import groq
 from ..utils import RoutingCondition
-from .rag_types import PolicyResult, ValidationResult
+from .rag_types import Decision, PolicyResult, ValidationResult
 from .retriever import Retriever
 from .strategy import KNNStrategy
 from .policy import RagPolicy
@@ -55,7 +60,9 @@ def get_validation_branch(
         (response_condition.get(False), no_rag),
         no_rag,
     )
-    store_validation = RunnableLambda(rag_policy.save_validation)
+    store_validation = RunnableLambda(
+        rag_policy.save_validation_sync, rag_policy.save_validation
+    )
 
     runnable = (
         RunnableParallel[Query](
@@ -76,22 +83,42 @@ def get_validation_branch(
 initial_conditions = RoutingCondition(get_decision)
 
 
+class RagState(BaseModel):
+    query: str
+    need_rag: bool | None = None
+    rag_result: list[str] | None = None
+
+
+class PolicyNode:
+
+    def __init__(self, chroma_url: str, embedder: Embedder):
+
+        self.strategy_factory = partial(KNNStrategy, confidence=0.75, num_neighbors=10)
+        self.policy = RagPolicy(chroma_url, embedder, self.strategy_factory)
+
+    def __call__(self, state: RagState, config: RunnableConfig) -> RagState:
+
+        return RagState(query=state.query, need_rag=self.policy.need_rag(state.query))
+
+
 def get_rag_chain(
-    chroma_url: str, embedder: Embedder, validator: BaseChatModel, num_results: int = 10
+    config: AgentConfig,
+    num_results: int = 10,
 ) -> RunnableSerializable[Query, list[str] | None]:
+
+    chroma_url = config.vector_db_url
+    embedder = SelfImplemented(config.embedder)
+
+    check_if_rag_is_needed = PolicyNode(chroma_url, embedder)
 
     collection = chromadb.HttpClient(
         chroma_url, database="knowledgebase"
     ).get_or_create_collection("codes")
-
     rag = Retriever(collection, embedder, num_results=num_results)
 
-    strategy_factory = partial(KNNStrategy, confidence=0.75, num_neighbors=10)
-    policy = RagPolicy(chroma_url, embedder, strategy_factory)
-    check_if_rag_is_needed = RunnableLambda(policy.need_rag)
-
     # ask LLM to rag or not when not sure
-    validate_and_rag = get_validation_branch(validator, rag, policy)
+    rag_validator = groq(config.rag_validator)
+    validate_and_rag = get_validation_branch(rag_validator, rag, policy)
 
     return RunnableParallel[Query](
         {"query": RunnablePassthrough(), "decision": check_if_rag_is_needed}

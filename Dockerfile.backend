@@ -1,5 +1,5 @@
 # ---------- builder ----------
-FROM python:3.11 AS builder
+FROM python:3.12 AS builder
 
 WORKDIR /app
 
@@ -33,19 +33,21 @@ RUN pip install --no-cache-dir \
 
 
 # ---------- runtime ----------
-FROM python:3.11-slim
-
-# Copy site-packages from builder
-COPY --from=builder /app/python_packages /opt/python
+FROM python:3.12-slim
 
 # Add to PYTHONPATH so model.py can import
 ENV PYTHONPATH="/opt/python"
 
+# Copy site-packages from builder
+COPY --from=builder /app/python_packages /opt/python
+
+# move .pth to site-packages to let it work
+RUN mv /opt/python/relic_qa* /usr/local/lib/python3.12/site-packages/
 
 WORKDIR /app
 
 COPY backend/ backend/
-
+COPY qa_core/ qa_core/
 
 WORKDIR /app/backend
 

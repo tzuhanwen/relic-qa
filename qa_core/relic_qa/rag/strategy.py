@@ -17,9 +17,9 @@ class KNNStrategy:
         self.confidence = confidence
         self.num_neighbors = num_neighbors
 
-    def __call__(self, query: Query) -> bool | None:
+    async def __call__(self, query: Query) -> bool | None:
 
-        votes = self.query_fn(query).decisions
+        votes = (await self.query_fn(query)).decisions
         if len(votes) < self.num_neighbors:
             return None  # not sure when dataset is not big enough
 

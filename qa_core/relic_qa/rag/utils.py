@@ -38,7 +38,7 @@ def _add_document_batch(
 ):
     texts = [doc.page_content for doc in docs]
     embed_vectors = embed_fn(texts)
-    result = collection.add(
+    result = collection.add_sync(
         ids=ids,
         documents=texts,
         embeddings=embed_vectors,

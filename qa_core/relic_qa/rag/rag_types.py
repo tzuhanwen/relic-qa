@@ -37,12 +37,12 @@ class StrategyData(BaseModel):
 
 class QueryDBFn(Protocol):
 
-    def __call__(self, query: str, num_results: int = 10) -> StrategyData: ...
+    async def __call__(self, query: str, num_results: int = 10) -> StrategyData: ...
 
 
 class Strategy(Protocol):
 
-    def __call__(self, query: Query) -> Decision:
+    async def __call__(self, query: Query) -> Decision:
         """return None when not sure"""
 
 

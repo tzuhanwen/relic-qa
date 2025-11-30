@@ -9,28 +9,29 @@ from pydantic import SecretStr
 
 from langchain_groq import ChatGroq
 
+from .configs import LLMConfig
 
-def groq(model_name: str, temperature=0.1) -> BaseChatModel:
 
-    GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-    if GROQ_API_KEY is None:
-        raise RuntimeError("env parameters need to be set")
+def groq(config: LLMConfig) -> BaseChatModel:
+
+    api_key = config.api_key
+    if api_key is None:
+        raise ValueError("api_key is needed for Groq model")
 
     return ChatGroq(
-        model=model_name,
-        api_key=SecretStr(GROQ_API_KEY),
-        temperature=temperature,
+        model=config.model_name,
+        api_key=SecretStr(api_key),
+        temperature=config.temperature,
     )
 
 
 class Groq(Runnable[str, AIMessage]):
 
-    def __init__(self, model_name: str, temperature=0.1) -> None:
-
-        self.llm = groq(model_name, temperature)
-        self.temperature = temperature
+    def __init__(self, config: LLMConfig) -> None:
+        self.config = config
+        self.llm = groq(config)
 
     def invoke(
         self, input: str, config: RunnableConfig | None = None, **kwargs: Any
     ) -> AIMessage:
-        return self.llm.invoke(input)
+        return self.llm.invoke(input, config, **kwargs)

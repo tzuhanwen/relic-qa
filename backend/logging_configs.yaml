@@ -23,7 +23,7 @@ handlers:
 
 root: 
   handlers: ["default"]
-  level: "INFO"
+  level: "DEBUG"
   
 loggers:
   __main__:
@@ -42,9 +42,9 @@ loggers:
     level: "DEBUG"
     propagate: true
   
-  # httpcore:
-  #   level: "DEBUG"
-  #   propagate: true
+  httpcore:
+    level: "INFO"
+    propagate: true
 
   httpx:
     level: "DEBUG"

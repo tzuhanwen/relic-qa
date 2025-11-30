@@ -2,7 +2,7 @@ import hashlib
 
 from ..base_types import Embedder, Query
 from .rag_types import StrategyData, StrategyFactory, ValidationResult
-from ..vector_db.chroma import ChromaCollections
+from ..vector_db.chroma import ChromaHttp, ChromaCollections
 
 
 class RagPolicy:
@@ -15,8 +15,8 @@ class RagPolicy:
     ) -> None:
 
         self.rag_collection = ChromaCollections(
-            chroma_url, database="routing-rag"
-        ).ensure(embedder.model_name)
+            ChromaHttp(chroma_url), database="routing-rag"
+        ).ensure_sync(embedder.model_name)
 
         self.embedder = embedder
 
@@ -26,10 +26,10 @@ class RagPolicy:
         """return None when not sure"""
         return self.strategy(query)
 
-    def _query(self, query: str, num_results: int = 10) -> StrategyData:
+    async def _query(self, query: str, num_results: int = 10) -> StrategyData:
 
         embedding = self.embedder([query])
-        res = self.rag_collection.query(
+        res = await self.rag_collection.query(
             query_embeddings=embedding,
             n_results=num_results,
             include=["metadatas", "documents", "distances", "embeddings"],
@@ -37,13 +37,24 @@ class RagPolicy:
 
         return StrategyData.from_query_result(res)
 
-    def save_validation(self, result: ValidationResult) -> None:
+    async def save_validation(self, result: ValidationResult) -> None:
         query, decision = result["query"], result["decision"]
         if decision is None:
             return
 
         id_ = hashlib.sha256(query.encode())
         embeddings = self.embedder([query])
-        self.rag_collection.add(
+        await self.rag_collection.add(
+            [id_.hexdigest()], [query], embeddings, [{"decision": decision}]
+        )
+
+    def save_validation_sync(self, result: ValidationResult) -> None:
+        query, decision = result["query"], result["decision"]
+        if decision is None:
+            return
+
+        id_ = hashlib.sha256(query.encode())
+        embeddings = self.embedder([query])
+        self.rag_collection.add_sync(
             [id_.hexdigest()], [query], embeddings, [{"decision": decision}]
         )

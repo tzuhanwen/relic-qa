@@ -25,4 +25,6 @@ class Embedder(ABC):
     @abstractmethod
     def __call__(self, texts: list[str]) -> list[Sequence[float]]:
         first_text_short = textwrap.shorten(texts[0], width=80, placeholder="...")
-        logger.debug(f"[{first_text_short}, ...({len(texts)})...]")
+        logger.debug(
+            f"embedder called with texts: [{first_text_short}, ...({len(texts)})...]"
+        )

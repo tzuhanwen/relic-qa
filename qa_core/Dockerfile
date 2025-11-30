@@ -1,4 +1,4 @@
-# ---------- Builder stage ----------
+# ---------- builder ----------
 FROM python:3.11-slim AS builder
 
 # Install system deps (如果你有需要 gcc/uvloop/ffi 就在這補)
@@ -27,7 +27,7 @@ COPY . .
 # Optional: build wheel for the project
 RUN poetry build --format wheel
 
-# ---------- Final stage ----------
+# ---------- runtime ----------
 FROM python:3.11-slim AS runtime
 
 WORKDIR /app
