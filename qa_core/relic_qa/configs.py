@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic import BaseModel, field_validator
 from yarl import URL
 
@@ -5,6 +7,14 @@ from yarl import URL
 class EmbedderConfig(BaseModel):
     url: URL
     model_name: str | None = None
+
+    model_config = {
+        "arbitrary_types_allowed": True,
+    }
+
+    @field_validator("url", mode="before")
+    def parse_url(cls, v: str) -> URL:
+        return URL(v)
 
 
 class LLMConfig(BaseModel):
@@ -24,3 +34,4 @@ class AgentConfig(BaseModel):
     rag_validator: LLMConfig
     llm: LLMConfig
     vector_db_url: str
+    log_dir: Path

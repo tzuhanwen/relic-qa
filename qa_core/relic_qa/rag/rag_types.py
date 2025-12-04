@@ -1,11 +1,12 @@
-from typing import Protocol, Self, Sequence, TypeAlias, TypedDict
+from typing import Literal, Protocol, Self, Sequence, TypeAlias, TypedDict
 
 from pydantic import BaseModel
 
 from ..base_types import Query
 from ..vector_db.chroma import QueryResult
 
-Decision: TypeAlias = bool | None
+type RagDecisionRaw = Literal["RAG", "NO_RAG", "UNKNOWN"]
+type RagDecision = Literal["RAG", "NO_RAG"]
 
 
 class StrategyData(BaseModel):
@@ -36,24 +37,25 @@ class StrategyData(BaseModel):
 
 
 class QueryDBFn(Protocol):
-
     async def __call__(self, query: str, num_results: int = 10) -> StrategyData: ...
 
 
 class Strategy(Protocol):
-
-    async def __call__(self, query: Query) -> Decision:
+    async def __call__(self, query: Query) -> bool | None:
         """return None when not sure"""
 
 
 class StrategyFactory(Protocol):
-
     def __call__(self, query_fn: QueryDBFn) -> Strategy: ...
 
 
-class PolicyResult(TypedDict):
+class RagState(TypedDict, total=False):
     query: str
-    decision: Decision
+    need_rag: bool | None
+    rag_result: list[str]
 
 
-ValidationResult: TypeAlias = PolicyResult
+class ValidationState(TypedDict, total=False):
+    query: Query
+    decision_raw: RagDecisionRaw
+    decision: RagDecision

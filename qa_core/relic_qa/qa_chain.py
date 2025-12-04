@@ -12,8 +12,6 @@ from .llm import Groq
 from .rag import get_rag_chain
 from .utils import RunnableLogger
 
-runnable_logger = RunnableLogger()
-
 
 def concat_rag_result(results: list[str] | None) -> str:
     if results is None:
@@ -21,26 +19,26 @@ def concat_rag_result(results: list[str] | None) -> str:
     return "\n\n".join(results) + "\n\n"
 
 
-def load_qa_agent(
+async def load_qa_agent(
     config: AgentConfig,
 ) -> RunnableSerializable[Query, str]:
 
-    rag_chain = get_rag_chain(config, num_results=5)
+    runnable_logger = RunnableLogger(config.log_dir)
+
+    rag_chain = await get_rag_chain(config, num_results=5)
 
     llm = Groq(config.llm)
     llm_with_log = runnable_logger.logging_input(llm, "prompt")
 
-    # 3. Prompt（2.0 必寫）
     prompt = ChatPromptTemplate.from_template(
         "You are a helpful QA assistant. "
-        "Use the following context to answer the user's question. "
+        "Use the following context to answer the user's question in 50 words. "
         "Context: "
         "{context}"
         "Question: "
         "{question}"
     )
 
-    # 4. LCEL pipeline（正式的 2.0 寫法）
     chain = (
         RunnableParallel[Query](
             {

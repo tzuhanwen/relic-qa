@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 class EmbedFn(Protocol):
     # OneOrMany in chroma is of type `T | list[T]`, where T needs to be covariant,
     # so list[Sequence[...]] is necessary
-    def __call__(self, texts: list[str]) -> list[Sequence[float]]: ...
+    async def __call__(self, texts: list[str]) -> list[Sequence[float]]: ...
 
 
 class Embedder(ABC):
@@ -23,7 +23,7 @@ class Embedder(ABC):
         """used to separate embedding collection in the vector db"""
 
     @abstractmethod
-    def __call__(self, texts: list[str]) -> list[Sequence[float]]:
+    async def __call__(self, texts: list[str]) -> list[Sequence[float]]:
         first_text_short = textwrap.shorten(texts[0], width=80, placeholder="...")
         logger.debug(
             f"embedder called with texts: [{first_text_short}, ...({len(texts)})...]"

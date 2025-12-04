@@ -5,9 +5,9 @@ formatters:
     format: "%(asctime)s | %(levelname)-8s | %(name)s:%(lineno)d | %(message)s"
     datefmt: "%y%m%d %H:%M:%S"
 
-  rich: 
-    format: "%(name)s:%(lineno)d | %(message)s"
-    datefmt: "%y%m%d %H:%M:%S"
+  # rich: 
+  #   format: "%(name)s:%(lineno)d | %(message)s"
+  #   datefmt: "%y%m%d %H:%M:%S"
         
 
 handlers:
@@ -15,11 +15,11 @@ handlers:
     class: "logging.StreamHandler"
     formatter: "default"
 
-  console:
-    class: "rich.logging.RichHandler"
-    formatter: "rich"
-    rich_tracebacks: True
-    tracebacks_show_locals: True
+  # console:
+  #   class: "rich.logging.RichHandler"
+  #   formatter: "rich"
+  #   rich_tracebacks: True
+  #   tracebacks_show_locals: True
 
 root: 
   handlers: ["default"]
@@ -50,3 +50,6 @@ loggers:
     level: "DEBUG"
     propagate: true
   
+  groq:
+    level: "INFO"
+    propagate: true

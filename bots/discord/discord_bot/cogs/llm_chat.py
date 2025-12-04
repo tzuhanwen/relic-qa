@@ -46,12 +46,12 @@ class LLMChat(commands.Cog):
         author_name = message.author.name
         global_name = message.author.global_name
 
-        logger.info(
-            f"message from `{global_name} ({author_name})`: `{message.content}`"
-        )
-
         if message.author.bot:
             return
+
+        logger.debug(
+            f"message from `{global_name} ({author_name})`: `{message.content}`"
+        )
 
         cleaned = self._preprocess_message(message)
         logger.debug(f"{cleaned=}")
@@ -68,7 +68,8 @@ class LLMChat(commands.Cog):
 
         try:
             res = await self.httpx.post(
-                str(self.backend_url / "llm"), json={"query": cleaned}
+                str(self.backend_url / "agent"),
+                json={"query": cleaned, "source": self._make_payload_source(message)},
             )
             reply = res.json().get("reply")
             if reply is None:
@@ -112,11 +113,7 @@ class LLMChat(commands.Cog):
         if message.attachments:
 
             payload = {
-                "source_type": "discord",
-                "guild_id": message.guild.id if message.guild else None,
-                "channel_id": message.channel.id,
-                "author_id": message.author.id,
-                "message_id": message.id,
+                "source": self._make_payload_source(message),
                 "files": [
                     {
                         "filename": att.filename,
@@ -132,6 +129,16 @@ class LLMChat(commands.Cog):
                 json=payload,
                 timeout=10,
             )
+
+    @staticmethod
+    def _make_payload_source(message: Message) -> dict[str, str | int | None]:
+        return {
+            "source_type": "discord",
+            "guild_id": message.guild.id if message.guild else None,
+            "channel_id": message.channel.id,
+            "author_id": message.author.id,
+            "message_id": message.id,
+        }
 
     async def cog_unload(self):
         logger.info(f"cog `{self.__class__.__name__}` unload")

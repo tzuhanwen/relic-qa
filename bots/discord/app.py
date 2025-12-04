@@ -4,17 +4,12 @@ import os
 from dotenv import load_dotenv
 
 from discord_bot.bot import load_bot
+from trinket.logging import YamlConfig
 
 load_dotenv()
 
-level = os.getenv("LOG_LEVEL", "debug")
-level_int = getattr(logging, level.upper())
+YamlConfig("logging_configs.yaml").config_logging()
 
-logging.basicConfig(
-    level=level_int,
-    format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
-    datefmt="%y%m%d %H:%M:%S",
-)
 logger = logging.getLogger(__name__)
 
 

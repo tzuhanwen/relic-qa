@@ -39,21 +39,17 @@ def pick_original_output(logged_output: LoggedOutput[outputT]) -> outputT:
 
 class RunnableLogger:
 
-    def __init__(self) -> None:
-        LOG_DIR = os.getenv("LOG_DIR")
-        if LOG_DIR is None:
-            raise RuntimeError("LOG_DIR unset")
-        log_path = Path(LOG_DIR)
-        log_path.mkdir(parents=True, exist_ok=True)
+    def __init__(self, log_dir: Path) -> None:
+        log_dir.mkdir(parents=True, exist_ok=True)
 
-        self.log_path = log_path
+        self.log_dir = log_dir
 
     def logging_input(
         self, runnable: Runnable[inputT, outputT], file_name: str
     ) -> Runnable[inputT, outputT]:
 
         handler = RotatingFileHandler(
-            filename=self.log_path / f"{file_name}.log",
+            filename=self.log_dir / f"{file_name}.log",
             maxBytes=10 * 1024 * 1024,
             backupCount=5,
         )

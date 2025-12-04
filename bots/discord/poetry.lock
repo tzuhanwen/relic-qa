@@ -1290,13 +1290,32 @@ files = [
 ]
 
 [[package]]
+name = "trinket"
+version = "0.1.0"
+description = "Reusable Python snippets."
+optional = false
+python-versions = ">=3.12"
+groups = ["main"]
+files = []
+develop = false
+
+[package.dependencies]
+pyyaml = ">=6.0.3,<7.0.0"
+
+[package.source]
+type = "git"
+url = "https://github.com/tzuhanwen/trinket.git"
+reference = "main"
+resolved_reference = "ed78c61b57c1ef711dca49bd5ad3de3ec46b2fb2"
+
+[[package]]
 name = "typing-extensions"
 version = "4.15.0"
 description = "Backported and Experimental Type Hints for Python 3.9+"
 optional = false
 python-versions = ">=3.9"
 groups = ["main"]
-markers = "python_version < \"3.13\""
+markers = "python_version == \"3.12\""
 files = [
     {file = "typing_extensions-4.15.0-py3-none-any.whl", hash = "sha256:f0fa19c6845758ab08074a0cfa8b7aecb71c999ca73d62883bc25cc018c4e548"},
     {file = "typing_extensions-4.15.0.tar.gz", hash = "sha256:0cea48d173cc12fa28ecabc3b837ea3cf6f38c6d1136f85cbaaf598984861466"},
@@ -1467,5 +1486,5 @@ propcache = ">=0.2.1"
 
 [metadata]
 lock-version = "2.1"
-python-versions = "^3.11"
-content-hash = "fe0ca9c9d3ede24ec2a4babd48b4934f57e9229abed399c80a14e2a8bf93b81a"
+python-versions = "^3.12"
+content-hash = "dea368e68cef36b3dcf04e4df75aebd3dacfbe2362fe5c3c29bc48a9ea709474"

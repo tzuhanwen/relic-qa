@@ -99,4 +99,4 @@ class IndexBuilder:
     ) -> None:
 
         collection = await collections.ensure(self.embedder.model_name)
-        add_texts(documents, self.embedder, collection)
+        await add_texts(documents, self.embedder, collection)

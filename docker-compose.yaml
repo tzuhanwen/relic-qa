@@ -1,6 +1,10 @@
 services:
   discord_bot:
-    build: bots/discord/
+    build:
+      context: bots/discord/
+      dockerfile: Dockerfile
+      additional_contexts: 
+        repo_root: .
     environment:
       - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
       - BACKEND_ENDPOINT=http://backend:8000/
@@ -10,7 +14,7 @@ services:
   backend:
     build:
       context: .
-      dockerfile: "Dockerfile.backend"
+      dockerfile: Dockerfile.backend
     ports:
       - 8000:8000
     environment:

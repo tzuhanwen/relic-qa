@@ -35,7 +35,7 @@ async def build_index(
 
     collection = await collections.ensure(collection_name)
 
-    add_texts(chunks, embedder, collection)
+    await add_texts(chunks, embedder, collection)
 
     logger.info(
         f"Index saved to db: {collections.tenant_name}"

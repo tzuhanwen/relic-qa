@@ -14,3 +14,4 @@ relic_qa = { path = "../qa_core", develop = true }
 pydantic = "^2.12.4"
 rich = "^14.2.0"
 yarl = "^1.22.0"
+trinket = { git = "https://github.com/tzuhanwen/trinket.git", branch = "main" }

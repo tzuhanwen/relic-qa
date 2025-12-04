@@ -20,6 +20,7 @@ class Config(BaseModel):
             rag_validator=self.rag_validator,
             llm=self.llm,
             vector_db_url=self.vector_db_url,
+            log_dir=self.save_dir / "logs",
         )
 
 

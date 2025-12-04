@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 class ChromaHttp:
     def __init__(
         self,
-        base_url: str,
+        base_url: str = "http://localhost:5000",
         timeout: float = 10.0,
         version: str = "v2",
     ) -> None:
@@ -38,12 +38,6 @@ class _SimpleHierarchyManager:
         self.endpoint_path = endpoint_path
         self.chroma = chroma
 
-    def _create_sync(self, name: str):
-        res = httpx.post(
-            str(self.chroma.url_prefix / self.endpoint_path), json={"name": name}
-        )
-        res.raise_for_status()
-
     async def exists(self, name: str) -> bool:
         res = await self.chroma.httpx.get(
             str(self.chroma.url_prefix / self.endpoint_path / name)
@@ -55,12 +49,18 @@ class _SimpleHierarchyManager:
         res.raise_for_status()
         return False
 
-    def ensure_sync(self, name: str) -> bool:
-        if self.exists(name):
+    async def _create(self, name: str):
+        res = await self.chroma.httpx.post(
+            str(self.chroma.url_prefix / self.endpoint_path), json={"name": name}
+        )
+        res.raise_for_status()
+
+    async def ensure(self, name: str) -> bool:
+        if await self.exists(name):
             return True
 
         try:
-            self._create_sync(name)
+            await self._create(name)
         except HTTPStatusError as e:
             res = e.response
             if res.status_code == 409:
@@ -74,18 +74,27 @@ class _SimpleHierarchyManager:
 
         return False
 
-    async def _create(self, name: str):
-        res = await self.chroma.httpx.post(
+    def exists_sync(self, name: str) -> bool:
+        res = httpx.get(str(self.chroma.url_prefix / self.endpoint_path / name))
+        if res.is_success:
+            return True
+        if res.status_code == 404:
+            return False
+        res.raise_for_status()
+        return False
+
+    def _create_sync(self, name: str):
+        res = httpx.post(
             str(self.chroma.url_prefix / self.endpoint_path), json={"name": name}
         )
         res.raise_for_status()
 
-    async def ensure(self, name: str) -> bool:
-        if self.exists(name):
+    def ensure_sync(self, name: str) -> bool:
+        if self.exists_sync(name):
             return True
 
         try:
-            await self._create(name)
+            self._create_sync(name)
         except HTTPStatusError as e:
             res = e.response
             if res.status_code == 409:
@@ -113,7 +122,7 @@ class ChromaCollections:
         self.db_name = database if database else "default_database"
         self.tenant = _SimpleHierarchyManager("tenant", "tenants", chroma)
         self.database = _SimpleHierarchyManager(
-            "database", f"tenants/{tenant}/databases", chroma
+            "database", f"tenants/{self.tenant_name}/databases", chroma
         )
 
     @property
@@ -169,17 +178,17 @@ class ChromaCollections:
     async def _create(self, collection_name: str) -> str:
 
         payload = {
-            "configuration": None,
             "get_or_create": True,
-            "metadata": None,
             "name": collection_name,
-            "schema": None,
         }
         db_prefix = self.chroma.url_prefix / self.database.endpoint_path
         res = await self.chroma.httpx.post(
             str(db_prefix / self.db_name / "collections"),
             json=payload,
         )
+
+        if not res.is_success:
+            logger.error(f"fail on collection creation, {res.text=}")
 
         res.raise_for_status()
         return res.json()["id"]
