@@ -10,7 +10,7 @@ from httpx import HTTPStatusError
 from langchain_core.documents import Document
 from relic_qa.configs import EmbedderConfig
 from relic_qa.embedder import SelfImplemented
-from relic_qa.rag.utils import add_texts
+from relic_qa.tools.rag.utils import add_texts
 from relic_qa.ingest import load_file
 from relic_qa.vector_db.chroma import ChromaCollections
 

@@ -2,23 +2,21 @@ import asyncio
 from dataclasses import dataclass
 from typing import Self
 
-from langchain_core.runnables import Runnable
-
-from relic_qa.qa_chain import load_qa_agent
-from relic_qa.base_types import Query
+from relic_qa.agents import load_qa_agent, Agent
+from relic_qa.types import Query
 
 from .config import Config, load_config
 
 
 @dataclass
 class AppContainer:
-    agent: Runnable[Query, str]
+    agent: Agent
 
     @classmethod
     async def create(cls, config: Config) -> Self:
-        agent = load_qa_agent(config.to_agent_config())
+        agent = await load_qa_agent(config.to_agent_config())
 
-        return cls(agent=await agent)
+        return cls(agent=agent)
 
 
 _container: AppContainer | None = None

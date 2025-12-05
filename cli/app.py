@@ -30,7 +30,7 @@ def ask(query: str = Argument(..., help="The question to ask.")):
 
     logger.debug(f"{query=}")
 
-    from relic_qa.qa_chain import load_qa_agent
+    from relic_qa.agents import load_qa_agent
 
     qa = load_qa_agent()
     answer = qa.invoke(query)

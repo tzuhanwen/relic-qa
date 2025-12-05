@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal, TypedDict
 from pydantic import BaseModel, Field
 
 
-class DatabaseArgs(TypedDict):
+class DatabaseArgs(BaseModel):
     tenant: str
     database: str
 

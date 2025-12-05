@@ -2,7 +2,7 @@ import logging
 
 from relic_qa.vector_db.chroma import ChromaCollection
 
-from ..base_types import EmbedFn, Query
+from ...types import EmbedFn, Query
 
 logger = logging.getLogger(__name__)
 

@@ -1,10 +1,13 @@
 import logging
 import textwrap
 from abc import ABC, abstractmethod
-from typing import Protocol, Sequence, TypeAlias
+from typing import Awaitable, Callable, Protocol, Sequence
 
-Query: TypeAlias = str
+from langchain_core.runnables import RunnableConfig
+from pydantic import BaseModel
 
+type Query = str
+type RagFn = Callable[[Query, RunnableConfig], Awaitable[list[str]]]
 
 logger = logging.getLogger(__name__)
 
@@ -28,3 +31,12 @@ class Embedder(ABC):
         logger.debug(
             f"embedder called with texts: [{first_text_short}, ...({len(texts)})...]"
         )
+
+
+class AgentContext(BaseModel):
+    tenant: str
+    database: str
+
+
+class ResponseSchema(BaseModel):
+    pass

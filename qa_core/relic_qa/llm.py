@@ -22,6 +22,7 @@ def groq(config: LLMConfig) -> BaseChatModel:
         model=config.model_name,
         api_key=SecretStr(api_key),
         temperature=config.temperature,
+        name="groq",
     )
 
 

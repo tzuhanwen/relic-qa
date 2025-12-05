@@ -3,7 +3,7 @@ from typing import Sequence
 
 import httpx
 
-from .base_types import Embedder
+from .types import Embedder
 from .configs import EmbedderConfig
 
 logger = logging.getLogger(__name__)

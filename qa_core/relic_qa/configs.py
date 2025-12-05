@@ -31,7 +31,6 @@ class LLMConfig(BaseModel):
 
 class AgentConfig(BaseModel):
     embedder: EmbedderConfig
-    rag_validator: LLMConfig
     llm: LLMConfig
     vector_db_url: str
     log_dir: Path

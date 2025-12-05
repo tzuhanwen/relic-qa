@@ -1,31 +1,39 @@
-from typing import Any, TypedDict
+import logging
+from typing import Any
 
+from langchain.agents.middleware.types import _InputAgentState
+from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
+
+from relic_qa.types import AgentContext
 
 from .entrypoint_types import PayloadSource
 from ..app_container import get_container
 
-
-class Configurable(TypedDict):
-    tenant: str
-    database: str
+logger = logging.getLogger(__name__)
 
 
 class LLMPayload(BaseModel):
     source: PayloadSource
     query: str
 
-    def compose_configurable(self) -> Configurable:
-        return self.source.get_db_args()
+    def compose_context(self) -> AgentContext:
+        db_args = self.source.get_db_args()
+
+        return AgentContext(
+            tenant=db_args.tenant,
+            database=db_args.database,
+        )
 
 
 async def invoke_agent(payload: LLMPayload) -> dict[str, Any]:
 
     container = await get_container()
 
-    config = {
-        "configurable": payload.compose_configurable(),
-    }
+    agent_input = _InputAgentState(messages=[HumanMessage(payload.query)])
 
-    answer = await container.agent.ainvoke(payload.query, config=config)
-    return {"reply": answer}
+    result = await container.agent.ainvoke(
+        agent_input, context=payload.compose_context()
+    )
+    logger.debug(result)
+    return {"reply": str(result)}

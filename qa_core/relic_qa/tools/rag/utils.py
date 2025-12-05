@@ -1,11 +1,11 @@
 import hashlib
 import logging
-from typing import Any, cast, Iterable
+from typing import cast, Iterable
 
 from langchain_core.documents import Document
 
-from ..vector_db.chroma import ChromaCollection
-from ..base_types import EmbedFn
+from ...vector_db.chroma import ChromaCollection
+from ...types import EmbedFn
 
 logger = logging.getLogger(__name__)
 

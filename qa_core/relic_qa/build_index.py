@@ -5,15 +5,15 @@ import logging.config
 from argparse import ArgumentParser
 from httpx import HTTPStatusError
 from pathlib import Path
-from typing import cast, Iterable
+from typing import Iterable
 
 import yaml
 from dotenv import load_dotenv
 from langchain_core.documents import Document
 
-from .base_types import Embedder
+from .types import Embedder
 from .ingest import load_codes
-from .rag.utils import add_texts
+from .tools.rag.utils import add_texts
 from .vector_db.chroma import ChromaCollections
 from .embedder import SelfImplemented
 
