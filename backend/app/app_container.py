@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from typing import Self
 
 from relic_qa.agents import load_qa_agent, Agent
-from relic_qa.types import Query
 
 from .config import Config, load_config
 
@@ -11,12 +10,13 @@ from .config import Config, load_config
 @dataclass
 class AppContainer:
     agent: Agent
+    config: Config
 
     @classmethod
     async def create(cls, config: Config) -> Self:
         agent = await load_qa_agent(config.to_agent_config())
 
-        return cls(agent=agent)
+        return cls(agent=agent, config=config)
 
 
 _container: AppContainer | None = None

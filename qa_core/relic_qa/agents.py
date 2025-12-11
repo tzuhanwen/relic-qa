@@ -2,14 +2,15 @@ from langchain_core.messages import SystemMessage
 from langchain.chat_models import BaseChatModel
 from langchain.agents import create_agent, AgentState
 from langchain.agents.middleware.types import _InputAgentState, _OutputAgentState
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.state import CompiledStateGraph
 
 
 from .types import AgentContext, ResponseSchema
 from .configs import AgentConfig
 from .llm import groq
+from .test.before_model import check_messages
 from .tools import get_rag_tool
-
 
 type Agent = CompiledStateGraph[
     AgentState[ResponseSchema],
@@ -38,7 +39,9 @@ async def load_qa_agent(
         [rag_tool],
         system_prompt=prompt,
         context_schema=AgentContext,
-        response_format=ResponseSchema,  # don't use provider strategy when using groq
+        middleware=[check_messages],
+        # response_format=ResponseSchema,  # don't use provider strategy when using groq
+        checkpointer=InMemorySaver(),
         name="qa_agent",
     )
 

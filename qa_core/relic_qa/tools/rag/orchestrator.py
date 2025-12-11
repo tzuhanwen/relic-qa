@@ -35,8 +35,10 @@ def get_rag_tool(config: AgentConfig, num_results=10) -> BaseTool:
         runtime: ToolRuntime[AgentContext, AgentState[ResponseSchema]],
     ) -> list[str]:
 
-        return await rag_instance(
+        docs = await rag_instance(
             query, tenant=runtime.context.tenant, database=runtime.context.database
         )
+
+        return docs
 
     return rag
