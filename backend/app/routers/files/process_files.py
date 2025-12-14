@@ -1,14 +1,14 @@
 import logging
 from pathlib import Path
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from pydantic import BaseModel
 from relic_qa.vector_db.chroma import ChromaCollections, ChromaHttp
 
-from ..base_types import File
-from ..config import load_config
-from ..file import download_files, IndexBuilder, DocumentsPreparer
-from .entrypoint_types import PayloadSource
+from app.types import File
+from app.config import load_config
+from app.services.file import download_files, IndexBuilder, DocumentsPreparer
+from ..entrypoint_types import PayloadSource
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ class FilesPayload(BaseModel):
     files: list[File]
 
 
-async def process_files(payload: FilesPayload) -> None:
+async def process_files(payload: FilesPayload) -> Response:
 
     source = payload.source
     match source.source_type:
@@ -40,13 +40,15 @@ async def process_files(payload: FilesPayload) -> None:
 
     collections = ChromaCollections(
         ChromaHttp(config.vector_db_url),
-        tenant=db_args["tenant"],
-        database=db_args["database"],
+        tenant=db_args.tenant,
+        database=db_args.database,
     )
 
     temp_path = Path(temp_dir.name)
 
-    await index_builder.build_file_indices(
+    await index_builder.build_document_embeddings(
         DocumentsPreparer(payload.files, metadata, temp_path),
         collections,
     )
+
+    return Response(status_code=200)

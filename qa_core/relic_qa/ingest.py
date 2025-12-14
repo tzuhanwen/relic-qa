@@ -8,7 +8,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 logger = logging.getLogger(__name__)
 
 
-def split_ecah_documents(
+def split_each_documents(
     documents: Iterable[Document],
 ) -> Generator[Document, None, None]:
 
@@ -22,7 +22,7 @@ def split_ecah_documents(
         yield document
 
 
-def load_file(file_path: Path) -> Generator[Document, None, None]:
+def iter_file_chunk(file_path: Path) -> Generator[Document, None, None]:
     """Load a code file"""
 
     text = file_path.read_text()
@@ -35,7 +35,7 @@ def load_file(file_path: Path) -> Generator[Document, None, None]:
         },
     )
 
-    yield from split_ecah_documents([doc])
+    yield from split_each_documents([doc])
 
 
 class SimpleDirectoryLoader:
@@ -72,7 +72,7 @@ class SimpleDirectoryLoader:
 
 
 def load_codes(dir_path: str) -> Generator[Document, None, None]:
-    """Load all .py files under relic/ directory."""
+    """Load all .py files under a directory."""
 
     loader = SimpleDirectoryLoader(Path(dir_path), suffixes=("py",))
-    yield from split_ecah_documents(loader.load())
+    yield from split_each_documents(loader.load())

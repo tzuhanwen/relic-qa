@@ -1,6 +1,6 @@
 from fastapi import FastAPI
-from .entrypoints import invoke_agent, process_files
-
+from .routers import invoke_agent
+from .routers.files import router as files_router
 
 app = FastAPI()
 
@@ -11,4 +11,4 @@ def root():
 
 
 app.post("/agent")(invoke_agent)
-app.post("/files")(process_files)
+app.include_router(files_router, prefix="/files")

@@ -25,7 +25,7 @@ class DiscordSource(BaseModel, SourceBase):
 
     def get_db_args(self) -> DatabaseArgs:
         if self.guild_id:
-            tenant = f"dicord_guild-{self.guild_id}"
+            tenant = f"discord_guild-{self.guild_id}"
         else:
             tenant = f"discord_user-{self.author_id}"
 

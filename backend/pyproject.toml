@@ -3,7 +3,7 @@ name = "relic-qa-backend"
 version = "0.1.0"
 description = "backend for relic-qa"
 authors = ["Adam Wen"]
-package-mode = false
+packages = [{ include = "app" }]
 
 [tool.poetry.dependencies]
 python = "^3.12"
@@ -15,3 +15,4 @@ pydantic = "^2.12.4"
 rich = "^14.2.0"
 yarl = "^1.22.0"
 trinket = { git = "https://github.com/tzuhanwen/trinket.git", branch = "main" }
+sqlalchemy = "^2.0.45"
