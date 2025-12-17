@@ -11,13 +11,13 @@ class Config(BaseModel):
     embedder: EmbedderConfig
     rag_validator: LLMConfig
     llm: LLMConfig
+    db_url: str
     vector_db_url: str
     save_dir: Path
 
     def to_agent_config(self) -> AgentConfig:
         return AgentConfig(
             embedder=self.embedder,
-            rag_validator=self.rag_validator,
             llm=self.llm,
             vector_db_url=self.vector_db_url,
             log_dir=self.save_dir / "logs",
@@ -43,6 +43,7 @@ def load_config() -> Config:
             "model_name": "meta-llama/llama-4-scout-17b-16e-instruct",
             "api_key": llm_api_key,
         },
+        "db_url": "sqlite:///test.db",
         "vector_db_url": os.getenv("VECTOR_DB_URL"),
         "save_dir": os.getenv("SAVE_DIR"),
     }

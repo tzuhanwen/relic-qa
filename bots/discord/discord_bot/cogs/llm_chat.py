@@ -41,6 +41,21 @@ class LLMChat(commands.Cog):
             "Start listening to all messages on this channel."
         )
 
+    @app_commands.command(
+        name="list",
+        description="list files processed and archived into backend db",
+    )
+    async def list_processed_files(self, interaction: Interaction):
+        logger.debug("start of list_processed_files")
+
+        res = await self.httpx.post(
+            str(self.backend_url / "files" / "list"),
+            json=self._make_source_payload(interaction),
+            timeout=10,
+        )
+
+        await interaction.response.send_message(res.text)
+
     @commands.Cog.listener()
     async def on_message(self, message: Message):
         author_name = message.author.name
@@ -69,8 +84,11 @@ class LLMChat(commands.Cog):
         try:
             res = await self.httpx.post(
                 str(self.backend_url / "agent"),
-                json={"query": cleaned, "source": self._make_payload_source(message)},
+                json={"query": cleaned, "source": self._make_source_payload(message)},
             )
+
+            logger.debug(res.text)
+
             reply = res.json().get("reply")
             if reply is None:
                 reply = "no reply from backend"
@@ -113,7 +131,7 @@ class LLMChat(commands.Cog):
         if message.attachments:
 
             payload = {
-                "source": self._make_payload_source(message),
+                "source": self._make_source_payload(message),
                 "files": [
                     {
                         "filename": att.filename,
@@ -124,21 +142,33 @@ class LLMChat(commands.Cog):
                 ],
             }
 
-            await httpx.AsyncClient().post(
-                str(self.backend_url / "files"),
+            await self.httpx.post(
+                str(self.backend_url / "files" / "process"),
                 json=payload,
                 timeout=10,
             )
 
     @staticmethod
-    def _make_payload_source(message: Message) -> dict[str, str | int | None]:
-        return {
+    def _make_source_payload(
+        event: Message | Interaction,
+    ) -> dict[str, str | int | None]:
+
+        payload: dict[str, str | int | None]
+        if isinstance(event, Message):
+            payload = {"author_id": event.author.id, "message_id": event.id}
+        elif isinstance(event, Interaction):
+            payload = {"author_id": event.user.id}
+        else:
+            raise
+
+        assert event.channel
+
+        payload |= {
             "source_type": "discord",
-            "guild_id": message.guild.id if message.guild else None,
-            "channel_id": message.channel.id,
-            "author_id": message.author.id,
-            "message_id": message.id,
+            "guild_id": event.guild.id if event.guild else None,
+            "channel_id": event.channel.id,
         }
+        return payload
 
     async def cog_unload(self):
         logger.info(f"cog `{self.__class__.__name__}` unload")

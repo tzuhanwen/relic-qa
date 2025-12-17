@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import httpx
 from httpx import HTTPStatusError
 
-from app.types import File
+from app.api.payloads import FilePayload
 
 type Filename = str
 
@@ -27,13 +27,20 @@ async def _download_file(url: str, save_path: Path, client: httpx.AsyncClient) -
 
 
 async def download_files(
-    files: list[File], save_dir: Path | None = None
+    files: list[FilePayload],
+    save_dir: Path | None = None,
+    client: httpx.AsyncClient | None = None,
 ) -> TemporaryDirectory:
 
-    temp_dir = TemporaryDirectory(dir=save_dir, delete=False)
+    if save_dir is not None:
+        save_dir.mkdir(parents=True, exist_ok=True)
+    if client is None:
+        client = httpx.AsyncClient()
+
+    temp_dir = TemporaryDirectory(dir=save_dir)
     temp_path = Path(temp_dir.name)
 
-    async with httpx.AsyncClient() as client:
+    async with client:
 
         download_tasks = [
             _download_file(file.url, temp_path / file.filename, client)
@@ -42,7 +49,6 @@ async def download_files(
         results = await asyncio.gather(*download_tasks, return_exceptions=True)
 
         for file, result in zip(files, results, strict=True):
-            logger.debug(result)
 
             if isinstance(result, HTTPStatusError):
                 response = result.response

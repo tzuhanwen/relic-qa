@@ -1,55 +1,88 @@
-import hashlib
 import logging
-from typing import cast, Iterable
-
-from langchain_core.documents import Document
+from functools import wraps
+from typing import (
+    Any,
+    Callable,
+    Concatenate,
+    Generator,
+    Iterable,
+    Mapping,
+    NamedTuple,
+    ParamSpec,
+    Sequence,
+    TypeVar,
+)
 
 from ...vector_db.chroma import ChromaCollection
 from ...types import EmbedFn
 
+type Id = str
+type Text = str
+type Metadata = Mapping[str, Any]
+
+T = TypeVar("T")
+P = ParamSpec("P")
+R = TypeVar("R")
+
 logger = logging.getLogger(__name__)
 
 
-async def add_texts(
-    docs: Iterable[Document],
-    embed_fn: EmbedFn,
-    collection: ChromaCollection,
+class Chunk(NamedTuple):
+    id: Id
+    text: Text | None
+    metadata: Metadata | None
+
+
+def batching(
+    full: Iterable[T],
     batch_size: int = 20,
-):
-    itr = iter(enumerate(docs))
-    idx_text_pairs: list[tuple[int, Document]] = []
+) -> Generator[Sequence[T], None, None]:
+    itr = iter(full)
+    batch: list[T] = []
     try:  # TODO: add thread pool
         while True:
-            idx_text_pairs = []
+            batch = []
             for _ in range(batch_size):
-                idx_text_pairs.append(next(itr))
-            ids, batch = cast(tuple[list[int], list[Document]], zip(*idx_text_pairs))
-            await _add_document_batch(
-                batch, [f"id-{i}" for i in ids], embed_fn, collection
-            )
+                batch.append(next(itr))
+            yield batch
+
     except StopIteration:
-        if idx_text_pairs:
-            ids, batch = cast(tuple[list[int], list[Document]], zip(*idx_text_pairs))
-            await _add_document_batch(
-                batch, [f"id-{i}" for i in ids], embed_fn, collection
-            )
+        if batch:
+            yield batch
 
 
-async def _add_document_batch(
-    docs: list[Document],
-    ids: list[str],
+def batch_first_arg(
+    fn: Callable[Concatenate[Iterable[T], P], R], batch_size: int = 20
+) -> Callable[Concatenate[Iterable[T], P], Generator[R, None, None]]:
+
+    @wraps(fn)
+    def batched_fn(
+        first: Iterable[T], *args: P.args, **kwargs: P.kwargs
+    ) -> Generator[R, None, None]:
+        for batch in batching(first, batch_size=batch_size):
+            yield fn(batch, *args, **kwargs)
+
+    return batched_fn
+
+
+@batch_first_arg
+async def batched_add_texts(
+    chunk: Iterable[Chunk],
     embed_fn: EmbedFn,
     collection: ChromaCollection,
-):
-    texts = [doc.page_content for doc in docs]
+    store_text: bool = True,
+) -> None:
+    ids: tuple[Id, ...]
+    texts: tuple[Text, ...]
+    metadatas: tuple[Metadata, ...]
+    ids, texts, metadatas = zip(*chunk)
+
     embed_vectors = await embed_fn(texts)
-    result = await collection.add(
+    await collection.add(
         ids=ids,
-        documents=texts,
+        documents=texts if store_text else None,
         embeddings=embed_vectors,
-        metadatas=[doc.metadata for doc in docs],
+        metadatas=metadatas,
     )
     count = await collection.count()
     logger.debug(f"batch added, data count: {count}")
-
-    return result

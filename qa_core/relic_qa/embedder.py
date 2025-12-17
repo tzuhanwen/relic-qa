@@ -1,5 +1,5 @@
 import logging
-from typing import Sequence
+from typing import Iterable, Sequence
 
 import httpx
 
@@ -18,7 +18,7 @@ class FakeEmbedder(Embedder):
     def model_name(self) -> str:
         return "FakeEmbedder"
 
-    async def __call__(self, texts: list[str]) -> list[Sequence[float]]:
+    async def __call__(self, texts: Iterable[str]) -> list[Sequence[float]]:
         await super().__call__(texts)
 
         embeddings = [[0.1, 0.2, 0.3, 0.4, 0.5] for text in texts]
@@ -36,7 +36,7 @@ class DataHouse(Embedder):
     def model_name(self) -> str:
         return "DataHouse"
 
-    async def __call__(self, texts: list[str]) -> list[Sequence[float]]:
+    async def __call__(self, texts: Iterable[str]) -> list[Sequence[float]]:
         await super().__call__(texts)
 
         embeddings = [
@@ -61,10 +61,12 @@ class SelfImplemented(Embedder):
     def model_name(self) -> str:
         return self._model_name
 
-    async def __call__(self, texts: list[str]) -> list[Sequence[float]]:
+    async def __call__(self, texts: Iterable[str]) -> list[Sequence[float]]:
         await super().__call__(texts)
 
-        response = httpx.post(str(self.config.url / "embed"), json={"texts": texts})
+        response = httpx.post(
+            str(self.config.url / "embed"), json={"texts": list(texts)}
+        )
         if not response.is_success:
             logger.debug(f"{response.status_code=}, {response.text=}")
 

@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from langchain_core.tools import BaseTool, tool
 from langchain.tools import ToolRuntime
@@ -27,7 +28,7 @@ class RagInput(BaseModel):
 def get_rag_tool(config: AgentConfig, num_results=10) -> BaseTool:
 
     embedder = SelfImplemented(config.embedder)
-    rag_instance = Rag(config.vector_db_url, embedder, num_results=num_results)
+    rag_instance = Rag[Any](config.vector_db_url, embedder, num_results=num_results)
 
     @tool(description=description, args_schema=RagInput)
     async def rag(
@@ -35,10 +36,22 @@ def get_rag_tool(config: AgentConfig, num_results=10) -> BaseTool:
         runtime: ToolRuntime[AgentContext, AgentState[ResponseSchema]],
     ) -> list[str]:
 
-        docs = await rag_instance(
+        logger.debug(f"{query=}")
+
+        query_result = await rag_instance(
             query, tenant=runtime.context.tenant, database=runtime.context.database
         )
+        doc_lists = query_result.documents
+        if doc_lists is None:
+            # error of chroma
+            raise RuntimeError("documents not in chroma query results")
 
-        return docs
+        logger.debug(f"{doc_lists=}")
+
+        docs = doc_lists[0]
+        if len(docs) == 0:
+            docs.append("No information fetched from db for current query.")
+
+        return [doc for doc in docs if doc is not None]
 
     return rag

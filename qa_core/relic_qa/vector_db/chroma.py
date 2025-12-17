@@ -1,6 +1,6 @@
 import logging
 from yarl import URL
-from typing import Any, Literal, Sequence, TypeAlias
+from typing import Any, Iterable, Literal, Sequence, TypeAlias, TypeVar, cast
 
 import httpx
 from pydantic import BaseModel
@@ -204,7 +204,11 @@ class ChromaCollections:
         )
 
 
-class QueryResult(BaseModel):
+type Metadata[valueT: Any] = dict[str, valueT]
+MetadataT = TypeVar("MetadataT", bound=dict)
+
+
+class QueryResult[MetadataT](BaseModel):
     ids: list[list[str]]
     included: (
         list[
@@ -213,14 +217,14 @@ class QueryResult(BaseModel):
         | None
     ) = None
     embeddings: list[list[Sequence[float]]] | None = None
-    documents: list[list[str]] | None = None
+    documents: list[list[str | None]] | None = None
     uris: list[list[str]] | None = None
     data: list[Any] | None = None
-    metadatas: list[list[dict[str, Any]]] | None = None
+    metadatas: list[list[MetadataT]] | None = None
     distances: list[list[float]] | None = None
 
 
-class ChromaCollection:
+class ChromaCollection[MetadataT]:
 
     def __init__(
         self, collection: str, id: str, tenant: str, database: str, chroma: ChromaHttp
@@ -245,21 +249,21 @@ class ChromaCollection:
 
     async def add(
         self,
-        ids: list[str],
-        documents: list[str],
-        embeddings: list[Sequence[float]],
-        metadatas: list[dict] | None = None,
-    ) -> Any:
+        ids: Iterable[str],
+        documents: Iterable[str] | None,
+        embeddings: Iterable[Sequence[float]],
+        metadatas: Iterable[MetadataT] | None = None,
+    ) -> None:
         """Add vectors to Chroma"""
 
-        payload = {
-            "ids": ids,
-            "documents": documents,
-            "embeddings": embeddings,
+        payload: dict[str, Any] = {
+            "ids": list(ids),
+            "documents": list(documents) if isinstance(documents, Iterable) else None,
+            "embeddings": list(embeddings),
         }
 
-        if metadatas:
-            payload["metadatas"] = metadatas
+        if isinstance(metadatas, Iterable):
+            payload["metadatas"] = list(metadatas)
 
         res = await self.chroma.httpx.post(
             str(self._collection_prefix / "add"),
@@ -274,7 +278,7 @@ class ChromaCollection:
         query_embeddings: list[Sequence[float]],
         n_results: int = 5,
         include=["metadatas", "documents", "distances"],
-    ) -> QueryResult:
+    ) -> QueryResult[MetadataT]:
         payload = {
             "query_embeddings": query_embeddings,
             "n_results": n_results,
@@ -287,7 +291,11 @@ class ChromaCollection:
         if res.status_code > 200:
             logger.error(res)
 
-        return QueryResult.model_validate_json(res.content)
+        logger.debug(res.content)
+
+        result = QueryResult[dict[str, Any]].model_validate_json(res.content)
+
+        return cast(QueryResult[MetadataT], result)
 
     async def count(self) -> int | None:
         res = await self.chroma.httpx.get(str(self._collection_prefix / "count"))

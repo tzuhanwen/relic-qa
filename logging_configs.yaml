@@ -53,3 +53,7 @@ loggers:
   groq:
     level: "INFO"
     propagate: true
+
+  langsmith:
+    level: "DEBUG"
+    propagate: true
