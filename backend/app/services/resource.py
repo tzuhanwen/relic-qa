@@ -3,11 +3,15 @@ from typing import Self
 
 from sqlalchemy.orm import Session
 
+from relic_qa.vector_db.chroma import ChromaCollections, ChromaHttp
+
 from app.api.payloads import SourcePayload
-from app.db.entities import Source, Tenant
-from app.db.repos import SourceRepo, TenantRepo
-from app.domain.context import SourceContext, TenantContext
+from app.db.entities import Source, Tenant, Datastore
+from app.db.repos import SourceRepo, TenantRepo, DatastoreRepo
+from app.domain.context import SourceContext, TenantContext, Context
 from app.errors import UnsupportedSource
+
+from app.config import Config
 
 
 @dataclass
@@ -77,3 +81,44 @@ class TenantResolver:
 
             case _:
                 raise UnsupportedSource(payload.source_type)
+
+
+class DatastoreResolver:
+
+    def __init__(self, db: Session):
+        self.db = db
+        self.datastore_repo = DatastoreRepo(self.db)
+
+    def resolve(self, tenant: TenantContext, source: SourceContext) -> Datastore:
+        name = f"knowledgebase-{source.channel_id}"
+        datastore = self.datastore_repo.get_or_create(name, tenant)
+        return datastore
+
+
+@dataclass
+class ChromaResolution:
+    datastore: Datastore
+    collections: ChromaCollections
+
+
+def get_context(source: SourcePayload, db: Session) -> Context:
+    resolution = TenantResolver(db).resolve(source)
+    res = Context(tenant=resolution.tenant, source=resolution.source)
+    return res
+
+
+def get_chroma_collections(
+    source: SourcePayload, chroma: ChromaHttp, db: Session
+) -> ChromaResolution:
+
+    with db.begin():
+        resolution = TenantResolver(db).resolve(source)
+        datastore = DatastoreResolver(db).resolve(resolution.tenant, resolution.source)
+
+        collections = ChromaCollections(
+            chroma,
+            tenant=resolution.tenant.name,
+            database=datastore.name,
+        )
+
+    return ChromaResolution(datastore, collections)

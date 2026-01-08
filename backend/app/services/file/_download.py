@@ -28,14 +28,12 @@ async def _download_file(url: str, save_path: Path, client: httpx.AsyncClient) -
 
 async def download_files(
     files: list[FilePayload],
+    client: httpx.AsyncClient,
     save_dir: Path | None = None,
-    client: httpx.AsyncClient | None = None,
 ) -> TemporaryDirectory:
 
     if save_dir is not None:
         save_dir.mkdir(parents=True, exist_ok=True)
-    if client is None:
-        client = httpx.AsyncClient()
 
     temp_dir = TemporaryDirectory(dir=save_dir)
     temp_path = Path(temp_dir.name)

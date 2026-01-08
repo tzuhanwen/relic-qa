@@ -1,26 +1,27 @@
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from relic_qa.vector_db.chroma import ChromaCollections, ChromaHttp
+from relic_qa.vector_db.chroma import ChromaCollections
 
 from app.api.payloads import FilePayload, SourcePayload
 from app.config import load_config
+from app.db.entities import Datastore
 from app.domain.text import GenericTextSpanExtractor
-from app.services.components.resolvers import DatastoreResolver, TenantResolver
 
 from ._download import download_files
-from ._index import IndexBuilder
+from ._index import FileIndexer
 
 logger = logging.getLogger(__name__)
 
 config = load_config()
 
 # early init ENV dependent objects
-index_builder = IndexBuilder(GenericTextSpanExtractor(), config.embedder)
+file_indexer = FileIndexer(GenericTextSpanExtractor(), config.embedder)
 
 
 class FilesPayload(BaseModel):
@@ -28,27 +29,20 @@ class FilesPayload(BaseModel):
     files: list[FilePayload]
 
 
+@dataclass(frozen=True)
+class FileIndexerResources:
+    db: Session
+    datastore: Datastore
+    collections: ChromaCollections
+
+
 async def process_file_urls(
     payload: FilesPayload,
-    db: Session,
-    client: httpx.AsyncClient | None = None,
-    chroma: ChromaHttp | None = None,
+    client: httpx.AsyncClient,
+    indexer_resources: FileIndexerResources,
 ) -> bool:
 
-    if chroma is None:
-        chroma = ChromaHttp(config.vector_db_url)
-
     source = payload.source
-
-    with db.begin():
-        resolution = TenantResolver(db).resolve(source)
-        datastore = DatastoreResolver(db).resolve(resolution.tenant, resolution.source)
-
-        collections = ChromaCollections(
-            chroma,
-            tenant=resolution.tenant.name,
-            database=datastore.name,
-        )
 
     temp_dir = await download_files(
         payload.files, save_dir=config.save_dir, client=client
@@ -56,14 +50,14 @@ async def process_file_urls(
     logger.debug(f"files saved in `{temp_dir=}`, `{temp_dir.name=}`")
 
     message_id = str(source.message_id) if source.message_id is not None else None
-    await index_builder.build_index(
+    await file_indexer.build_index(
         payloads=payload.files,
         file_dir=Path(temp_dir.name),
         message_id=message_id,
         sender_id=str(source.author_id),
-        db=db,
-        datastore=datastore,
-        collections=collections,
+        db=indexer_resources.db,
+        datastore=indexer_resources.datastore,
+        collections=indexer_resources.collections,
     )
 
     return True

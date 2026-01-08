@@ -24,7 +24,7 @@ class ExtractionResult(NamedTuple):
     partition: Partition
 
 
-class IndexBuilder:
+class FileIndexer:
 
     def __init__(
         self,

@@ -1,26 +1,38 @@
+import json
 import logging
+from dataclasses import dataclass
+from pathlib import Path
 
 from langchain.agents.middleware.types import _InputAgentState
 from langchain_core.messages import HumanMessage
 from langsmith import traceable
 from sqlalchemy.orm import Session
 
-from relic_qa.agents import Agent
+from relic_qa.agents import Agent, build_qa_agent
+from relic_qa.configs import AgentConfig
+from relic_qa.tools.rag import get_rag_tool
 
 from app.domain.context import Context
-from app.agent import AgentContext
-
-from .components.resolvers.datastore import DatastoreResolver
-
 
 logger = logging.getLogger(__name__)
 
 
-import json
-from pathlib import Path
+@dataclass
+class AgentContext:
+    tenant: str  # used for rag
+    database: str  # used for rag
+    db: Session
 
 
-class StepWriter:
+def compose_agent(config: AgentConfig) -> Agent[AgentContext]:
+
+    rag_tool = get_rag_tool(config)
+
+    agent = build_qa_agent(config, tools=[rag_tool], context_schema=AgentContext)
+    return agent
+
+
+class StepWriter:  # only for debug
 
     def __init__(self, dir: Path | str) -> None:
 

@@ -1,18 +1,20 @@
-from collections.abc import AsyncGenerator
+from collections.abc import Generator
 
 from fastapi import Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.container import get_container
+from app.container import AppContainer, get_container
 from app.domain.context import Context
-from app.services.components.resolvers.tenant import TenantResolver
+
+from app.services import resource
 
 from .payloads import SourcePayload
 
 
-async def get_db() -> AsyncGenerator[Session, None]:
-    container = get_container()
+def get_db(
+    container: AppContainer = Depends(get_container),
+) -> Generator[Session, None, None]:
     db = container.make_session()
     try:
         yield db
@@ -25,7 +27,12 @@ class HasSource(BaseModel):
 
 
 def get_context(payload: HasSource, db: Session = Depends(get_db)) -> Context:
-    resolution = TenantResolver(db).resolve(payload.source)
-    res = Context(tenant=resolution.tenant, source=resolution.source)
+    return resource.get_context(payload.source, db)
 
-    return res
+
+def get_chroma(
+    payload: HasSource,
+    container: AppContainer = Depends(get_container),
+    db: Session = Depends(get_db),
+) -> resource.ChromaResolution:
+    return resource.get_chroma_collections(payload.source, container.chroma, db)
