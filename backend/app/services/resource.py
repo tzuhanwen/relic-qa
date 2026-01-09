@@ -11,8 +11,6 @@ from app.db.repos import SourceRepo, TenantRepo, DatastoreRepo
 from app.domain.context import SourceContext, TenantContext, Context
 from app.errors import UnsupportedSource
 
-from app.config import Config
-
 
 @dataclass
 class TenantResolution:
@@ -95,30 +93,37 @@ class DatastoreResolver:
         return datastore
 
 
-@dataclass
-class ChromaResolution:
-    datastore: Datastore
-    collections: ChromaCollections
-
-
 def get_context(source: SourcePayload, db: Session) -> Context:
     resolution = TenantResolver(db).resolve(source)
     res = Context(tenant=resolution.tenant, source=resolution.source)
     return res
 
 
-def get_chroma_collections(
-    source: SourcePayload, chroma: ChromaHttp, db: Session
-) -> ChromaResolution:
+@dataclass
+class ContextWithDatastore:
+    tenant: TenantContext
+    source: SourceContext
+    datastore: Datastore
+
+
+def get_datastore(source: SourcePayload, db: Session) -> ContextWithDatastore:
 
     with db.begin():
         resolution = TenantResolver(db).resolve(source)
         datastore = DatastoreResolver(db).resolve(resolution.tenant, resolution.source)
 
-        collections = ChromaCollections(
-            chroma,
-            tenant=resolution.tenant.name,
-            database=datastore.name,
-        )
+        return ContextWithDatastore(resolution.tenant, resolution.source, datastore)
 
-    return ChromaResolution(datastore, collections)
+
+@dataclass
+class ChromaResolution:
+    tenant: str
+    database: str
+
+
+def get_chroma_resolution(context: ContextWithDatastore) -> ChromaResolution:
+
+    return ChromaResolution(
+        tenant=context.tenant.name,
+        database=context.datastore.name,
+    )

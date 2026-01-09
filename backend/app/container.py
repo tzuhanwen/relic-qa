@@ -5,7 +5,8 @@ import httpx
 from sqlalchemy.orm import Session, sessionmaker
 
 from relic_qa.agents import Agent
-from relic_qa.vector_db.chroma import ChromaHttp
+from relic_qa.embedder import SelfImplemented
+from relic_qa.tools.rag import RagSystem
 
 from app.db.base import setup_db
 from app.services.agent import AgentContext, compose_agent
@@ -18,23 +19,25 @@ class AppContainer:
     agent: Agent[AgentContext]
     config: Config
     session_maker: sessionmaker
-    chroma: ChromaHttp
     httpx: httpx.AsyncClient
+    rag: RagSystem
 
     @classmethod
     def create(cls, config: Config) -> Self:
-        agent_config = config.to_agent_config()
-        agent = compose_agent(agent_config)
         session_maker = setup_db(config.db_url)
-        chroma = ChromaHttp(config.vector_db_url)
+        embedder = SelfImplemented(config.embedder)
         httpx_client = httpx.AsyncClient()
+        rag = RagSystem(
+            config.vector_db_url, embedder, httpx_client, config.save_dir / "rag"
+        )
+        agent = compose_agent(config.llm, rag)
 
         return cls(
             agent=agent,
             config=config,
             session_maker=session_maker,
-            chroma=chroma,
             httpx=httpx_client,
+            rag=rag,
         )
 
     def make_session(self) -> Session:

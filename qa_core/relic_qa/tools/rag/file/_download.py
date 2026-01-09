@@ -1,19 +1,23 @@
 import asyncio
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Sequence
 
-import httpx
-from httpx import HTTPStatusError
-
-from app.api.payloads import FilePayload
-
-type Filename = str
+from httpx import AsyncClient, HTTPStatusError
 
 logger = logging.getLogger(__name__)
 
 
-async def _download_file(url: str, save_path: Path, client: httpx.AsyncClient) -> None:
+@dataclass
+class DownloadableFile:
+    filename: str
+    url: str
+    content_type: str | None = None
+
+
+async def _download_file(url: str, save_path: Path, client: AsyncClient) -> None:
 
     res = await client.get(url, follow_redirects=True)
     res.raise_for_status()
@@ -27,8 +31,8 @@ async def _download_file(url: str, save_path: Path, client: httpx.AsyncClient) -
 
 
 async def download_files(
-    files: list[FilePayload],
-    client: httpx.AsyncClient,
+    files: Sequence[DownloadableFile],
+    client: AsyncClient,
     save_dir: Path | None = None,
 ) -> TemporaryDirectory:
 

@@ -9,11 +9,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.typing import ContextT
 
-from .types import AgentContext, ResponseSchema
-from .configs import AgentConfig
+from .types import ResponseSchema
+from .configs import LLMConfig
 from .llm import groq
-from .test.before_model import check_messages
-from .tools import get_rag_tool
 
 Agent: TypeAlias = CompiledStateGraph[
     AgentState[ResponseSchema],
@@ -24,20 +22,16 @@ Agent: TypeAlias = CompiledStateGraph[
 
 
 def build_qa_agent(
-    config: AgentConfig,
+    llm_config: LLMConfig,
+    tools: list[BaseTool] | None,
     llm_override: BaseChatModel | str | None = None,
-    tools: list[BaseTool] | None = None,
     context_schema: type[ContextT] | None = None,
 ) -> Agent[ContextT]:
 
     if llm_override is not None:
         llm = llm_override
     else:
-        llm = groq(config.llm)
-
-    if tools is None:
-        rag_tool = get_rag_tool(config)
-        tools = [rag_tool]
+        llm = groq(llm_config)
 
     prompt = "You are a helpful QA assistant. Answer the user's question in 50 words. "
 

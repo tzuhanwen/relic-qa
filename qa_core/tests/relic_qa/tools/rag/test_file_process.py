@@ -4,7 +4,7 @@ import httpx
 import pytest
 from sqlalchemy.orm import Session
 
-from app.services.file.process import FilesPayload, process_file_urls
+from relic_qa.tools.rag.file.ingest import ingest_downloadable_files
 from backend.app.api.payloads import DiscordSource, FilePayload
 
 fake_url = "https://fake.file"
@@ -43,4 +43,4 @@ payload = FilesPayload(source=source, files=[file])
 @pytest.mark.asyncio
 async def test_process_file(db: Session):
 
-    await process_file_urls(payload, db, client)
+    await ingest_downloadable_files(payload, db, client)

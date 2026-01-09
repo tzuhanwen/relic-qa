@@ -27,10 +27,3 @@ class LLMConfig(BaseModel):
         if v is None:
             return cls.model_fields["temperature"].default
         return v
-
-
-class AgentConfig(BaseModel):
-    embedder: EmbedderConfig
-    llm: LLMConfig
-    vector_db_url: str
-    log_dir: Path

@@ -11,15 +11,15 @@ logger = logging.getLogger(__name__)
 
 class FakeEmbedder(Embedder):
 
-    def __init__(self, config: EmbedderConfig) -> None:
+    def __init__(self, config: EmbedderConfig | None = None) -> None:
         self.config = config
 
     @property
     def model_name(self) -> str:
         return "FakeEmbedder"
 
-    async def __call__(self, texts: Iterable[str]) -> list[Sequence[float]]:
-        await super().__call__(texts)
+    async def __call__(self, texts: Sequence[str]) -> list[Sequence[float]]:
+        self._log_texts(texts)
 
         embeddings = [[0.1, 0.2, 0.3, 0.4, 0.5] for text in texts]
 
@@ -36,8 +36,8 @@ class DataHouse(Embedder):
     def model_name(self) -> str:
         return "DataHouse"
 
-    async def __call__(self, texts: Iterable[str]) -> list[Sequence[float]]:
-        await super().__call__(texts)
+    async def __call__(self, texts: Sequence[str]) -> list[Sequence[float]]:
+        self._log_texts(texts)
 
         embeddings = [
             httpx.post(str(self.config.url / "embed"), json={"corpus": text}).json()[
@@ -61,8 +61,8 @@ class SelfImplemented(Embedder):
     def model_name(self) -> str:
         return self._model_name
 
-    async def __call__(self, texts: Iterable[str]) -> list[Sequence[float]]:
-        await super().__call__(texts)
+    async def __call__(self, texts: Sequence[str]) -> list[Sequence[float]]:
+        self._log_texts(texts)
 
         response = httpx.post(
             str(self.config.url / "embed"), json={"texts": list(texts)}

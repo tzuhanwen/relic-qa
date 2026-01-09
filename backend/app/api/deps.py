@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from fastapi import Depends
+from fastapi import Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -30,9 +30,16 @@ def get_context(payload: HasSource, db: Session = Depends(get_db)) -> Context:
     return resource.get_context(payload.source, db)
 
 
-def get_chroma(
-    payload: HasSource,
-    container: AppContainer = Depends(get_container),
+def get_datastore(
+    payload: HasSource, db: Session = Depends(get_db)
+) -> resource.ContextWithDatastore:
+    return resource.get_datastore(payload.source, db)
+
+
+def get_chroma_resolution(
     db: Session = Depends(get_db),
+    context: resource.ContextWithDatastore = Depends(get_datastore),
 ) -> resource.ChromaResolution:
-    return resource.get_chroma_collections(payload.source, container.chroma, db)
+    # TODO: remove db, an implicit transaction will start for current version
+    with db.begin():
+        return resource.get_chroma_resolution(context)

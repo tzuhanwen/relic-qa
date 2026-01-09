@@ -30,7 +30,7 @@ class TextSpanExtractor(Protocol):
 class EmbedFn(Protocol):
     # OneOrMany in chroma is of type `T | list[T]`, where T needs to be covariant,
     # so list[Sequence[...]] is necessary
-    async def __call__(self, texts: Iterable[str]) -> list[Sequence[float]]: ...
+    async def __call__(self, texts: Sequence[str]) -> list[Sequence[float]]: ...
 
 
 class Embedder(ABC):
@@ -41,7 +41,9 @@ class Embedder(ABC):
         """used to separate embedding collection in the vector db"""
 
     @abstractmethod
-    async def __call__(self, texts: Iterable[str]) -> list[Sequence[float]]:
+    async def __call__(self, texts: Sequence[str]) -> list[Sequence[float]]: ...
+
+    def _log_texts(self, texts: Sequence[str]) -> None:
         first_text_short = textwrap.shorten(texts[0], width=80, placeholder="...")
         logger.debug(
             f"embedder called with texts: [{first_text_short}, ...({len(texts)})...]"

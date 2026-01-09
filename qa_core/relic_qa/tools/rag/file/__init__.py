@@ -1,9 +1,8 @@
-from .process import FilesPayload, FileIndexerResources, process_file_urls
-from .list import list_datastore_filenames
+from ._download import DownloadableFile
+from .ingest import FileIndexerResources, ingest_downloadable_files
 
 __all__ = [
-    "FilesPayload",
+    "DownloadableFile",
     "FileIndexerResources",
-    "process_file_urls",
-    "list_datastore_filenames",
+    "ingest_downloadable_files",
 ]

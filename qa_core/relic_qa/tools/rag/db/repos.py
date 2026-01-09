@@ -1,4 +1,3 @@
-import hashlib
 from dataclasses import dataclass
 from typing import Generator, Iterable, Sequence
 
@@ -11,9 +10,22 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Session
 
-from app.domain.spec import FileSpec
 from .entities import File, Partition, TextSpan
 from .entities.artifacts import EmbeddingSet, File
+
+
+@dataclass
+class FileSpec:
+    filename: str
+    content: str
+    hash: str
+
+
+@dataclass
+class StoredFile:
+    id: int
+    filename: str
+    hash: str
 
 
 class FileRepo:
@@ -24,7 +36,7 @@ class FileRepo:
     def insert_files_ignore_duplicates(
         self,
         files: Sequence[FileSpec],
-    ) -> Sequence[int]:
+    ) -> Iterable[StoredFile]:
 
         input_files = (
             values(column("filename"), column("content"), column("file_hash"))
@@ -33,7 +45,7 @@ class FileRepo:
                     (
                         file.filename,
                         file.content,
-                        hashlib.sha256(file.content.encode()).hexdigest(),
+                        file.hash,
                     )
                     for file in files
                 ]
@@ -61,10 +73,14 @@ class FileRepo:
                 ],
                 inserting_stmt,
             )
-            .returning(File.id)
+            .returning(File)
         )
-        result = self.session.scalars(stmt)
-        return result.all()
+        result = self.session.scalars(stmt).all()
+
+        def to_stored_file(file: File) -> StoredFile:
+            return StoredFile(file.id, file.filename, file.file_hash)
+
+        return map(to_stored_file, result)
 
     def get_by_ids(self, ids: Iterable[int]) -> Sequence[File]:
         return self.session.scalars(select(File).where(File.id.in_(ids))).all()

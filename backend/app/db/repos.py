@@ -1,29 +1,22 @@
 import hashlib
-from pathlib import Path
 from dataclasses import dataclass
-from typing import Generator, Iterable, Sequence
-
-from app.db.entities import File, Partition, TextSpan
+from typing import Iterable, Sequence
 
 from sqlalchemy import (
     column,
-    exists,
     insert,
     literal,
-    literal_column,
     null,
     or_,
     select,
-    tuple_,
     values,
 )
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.domain.context import SourceContext, TenantContext
-from app.domain.spec import FileSpec
+from app.domain.context import TenantContext
 
-from .entities.artifacts import Datastore, EmbeddingSet, File
+from .entities.artifacts import Datastore, File
 from .entities.context import Tenant, Source
 
 
@@ -96,6 +89,12 @@ class DatastoreRepo:
         return res
 
 
+@dataclass
+class FileSpec:
+    filename: str
+    hash: str
+
+
 class FileRepo:
 
     def __init__(self, session: Session):
@@ -110,13 +109,12 @@ class FileRepo:
     ) -> Sequence[int]:
 
         input_files = (
-            values(column("filename"), column("content"), column("file_hash"))
+            values(column("filename"), column("file_hash"))
             .data(
                 [
                     (
                         file.filename,
-                        file.content,
-                        hashlib.sha256(file.content.encode()).hexdigest(),
+                        file.hash,
                     )
                     for file in files
                 ]
@@ -132,7 +130,6 @@ class FileRepo:
                 literal(sender_id),
                 input_files.c["filename"],
                 input_files.c["file_hash"],
-                input_files.c["content"],
             )
             .join(Source, Source.tenant_id == datastore.tenant_id)
             .outerjoin(File, File.file_hash == input_files.c["file_hash"])
@@ -152,7 +149,6 @@ class FileRepo:
                     "sender_id",
                     "filename",
                     "file_hash",
-                    "content",
                 ],
                 inserting_stmt,
             )
@@ -183,51 +179,3 @@ class FileRepo:
             .limit(limit)
         )
         return self.session.scalars(stmt).all()
-
-
-type PartitionId = int
-type TextSpanIndex = int
-
-
-@dataclass(frozen=True)
-class ExtractedSpan:
-    start: int
-    end: int
-    content: str
-
-
-class TextSpanRepo:
-    def __init__(self, session: Session):
-        self.session = session
-
-    def get_text_span_file_content(
-        self, id_index_pairs: Sequence[tuple[PartitionId, TextSpanIndex]]
-    ) -> Generator[ExtractedSpan, None, None]:
-        stmt = (
-            select(TextSpan.start, TextSpan.end, File.content)
-            .join(TextSpan.partition)
-            .join(Partition.file)
-            .where(tuple_(TextSpan.partition_id, TextSpan.idx).in_(id_index_pairs))
-        )
-        result = self.session.execute(stmt).all()
-        return (ExtractedSpan(*res._tuple()) for res in result)
-
-
-class EmbeddingRepo:
-    def __init__(self, session: Session):
-        self.session = session
-
-    def list_by_partition(self, partition_id: int) -> Sequence[EmbeddingSet]:
-        stmt = select(EmbeddingSet).filter_by(partition_id=partition_id)
-        return self.session.scalars(stmt).all()
-
-    def find_by_partition_and_model(
-        self,
-        partition_id: int,
-        model: str,
-    ) -> EmbeddingSet | None:
-        stmt = select(EmbeddingSet).filter_by(partition_id=partition_id, model=model)
-        return self.session.scalars(stmt).one_or_none()
-
-    def add(self, embedding_set: EmbeddingSet) -> None:
-        self.session.add(embedding_set)

@@ -1,5 +1,9 @@
+import logging
+
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+logger = logging.getLogger(__name__)
 
 
 class Base(DeclarativeBase):
@@ -20,6 +24,8 @@ def _init_db(engine: Engine):
 
 
 def setup_db(url: str) -> sessionmaker[Session]:
+    logger.debug(f"setting up db: {url}")
+
     engine = create_engine(url)
     _init_db(engine)
     return sessionmaker(bind=engine, autoflush=False, autocommit=False)

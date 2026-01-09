@@ -9,10 +9,13 @@ from langsmith import traceable
 from sqlalchemy.orm import Session
 
 from relic_qa.agents import Agent, build_qa_agent
-from relic_qa.configs import AgentConfig
-from relic_qa.tools.rag import get_rag_tool
+from relic_qa.configs import LLMConfig
+from relic_qa.tools.rag import RagSystem
+from relic_qa.vector_db.chroma import ChromaHttp
+from relic_qa.types import Embedder
 
-from app.domain.context import Context
+from app.services.resource import ChromaResolution
+
 
 logger = logging.getLogger(__name__)
 
@@ -21,14 +24,11 @@ logger = logging.getLogger(__name__)
 class AgentContext:
     tenant: str  # used for rag
     database: str  # used for rag
-    db: Session
 
 
-def compose_agent(config: AgentConfig) -> Agent[AgentContext]:
+def compose_agent(llm: LLMConfig, rag: RagSystem) -> Agent[AgentContext]:
 
-    rag_tool = get_rag_tool(config)
-
-    agent = build_qa_agent(config, tools=[rag_tool], context_schema=AgentContext)
+    agent = build_qa_agent(llm, tools=[rag.get_tool()], context_schema=AgentContext)
     return agent
 
 
@@ -49,16 +49,16 @@ class StepWriter:  # only for debug
 
 @traceable
 async def invoke_agent(
-    query: str, context: Context, agent: Agent[AgentContext], db: Session
+    query: str,
+    chroma_resolution: ChromaResolution,
+    agent: Agent[AgentContext],
 ) -> str:
 
     agent_input = _InputAgentState(messages=[HumanMessage(query)])
 
-    datastore = DatastoreResolver(db).resolve(context.tenant, context.source)
     agent_context = AgentContext(
-        tenant=context.tenant.name,
-        database=datastore.name,
-        db=db,
+        tenant=chroma_resolution.tenant,
+        database=chroma_resolution.database,
     )
     # thread_id = f"{agent_context.tenant}/{agent_context.database}"
 

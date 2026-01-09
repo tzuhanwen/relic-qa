@@ -1,20 +1,16 @@
+import hashlib
 import logging
 from pathlib import Path
-from typing import Iterable, NamedTuple, Sequence
+from typing import Iterable, NamedTuple, Sequence, TypedDict
 
 from sqlalchemy.orm import Session
 
-from relic_qa.configs import EmbedderConfig
-from relic_qa.embedder import SelfImplemented
 from relic_qa.tools.rag.utils import Chunk, batched_add_texts
-from relic_qa.types import TextSpanExtractor
+from relic_qa.types import TextSpanExtractor, Embedder
 from relic_qa.vector_db.chroma import ChromaCollections
 
-from app.api.payloads import FilePayload
-from app.db.repos import FileRepo
-from app.db.entities import Datastore, File, Partition, TextSpan, EmbeddingSet
-from app.domain.embedding import EmbeddingMetadata
-from app.domain.spec import FileSpec
+from ..db.repos import FileRepo, FileSpec, StoredFile
+from ..db.entities import File, Partition, TextSpan, EmbeddingSet
 
 logger = logging.getLogger(__name__)
 
@@ -24,58 +20,62 @@ class ExtractionResult(NamedTuple):
     partition: Partition
 
 
+class EmbeddingMetadata(TypedDict):
+    partition_id: int
+    text_span_idx: int
+
+
 class FileIndexer:
 
     def __init__(
         self,
         text_span_extractor: TextSpanExtractor,
-        embedder_config: EmbedderConfig,
+        embedder: Embedder,
     ) -> None:
         self.text_span_extractor = text_span_extractor
-        self.embedder = SelfImplemented(embedder_config)
+        self.embedder = embedder
 
     async def build_index(
         self,
-        payloads: Iterable[FilePayload],
+        filenames: Iterable[str],
         file_dir: Path,
-        message_id: str | None,
-        sender_id: str,
         db: Session,
-        datastore: Datastore,
         collections: ChromaCollections,
-    ):
+    ) -> Sequence[StoredFile]:
         logger.debug("start building index")
 
-        inserted_file_ids = self._archive_files(
-            payloads, file_dir, message_id, sender_id, db, datastore
+        stored_files = self._archive_files(filenames, file_dir, db)
+        # stored_files = list(stored_files)
+
+        extraction_result = self._split_files_and_save_spans(
+            [file.id for file in stored_files], db
         )
-        extraction_result = self._split_files_and_save_spans(inserted_file_ids, db)
         await self._build_embeddings(extraction_result, db, collections)
+
+        return stored_files
 
     def _archive_files(
         self,
-        payloads: Iterable[FilePayload],
+        filenames: Iterable[str],
         file_dir: Path,
-        message_id: str | None,
-        sender_id: str,
         db: Session,
-        datastore: Datastore,
-    ) -> Sequence[int]:
+    ) -> Sequence[StoredFile]:
         with db.begin():
 
             specs = [
-                FileSpec(file.filename, (file_dir / file.filename).read_text())
-                for file in payloads
+                FileSpec(
+                    filename,
+                    content := (file_dir / filename).read_text(),
+                    hashlib.sha256(content.encode()).hexdigest(),
+                )
+                for filename in filenames
             ]
 
             inserted_file_ids = FileRepo(db).insert_files_ignore_duplicates(
                 specs,
-                datastore,
-                message_id,
-                sender_id,
             )
             logger.debug(f"{inserted_file_ids=}")
-            return inserted_file_ids
+            return list(inserted_file_ids)
 
     def _split_files_and_save_spans(
         self, ids: Iterable[int], db: Session
