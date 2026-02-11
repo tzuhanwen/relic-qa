@@ -6,7 +6,6 @@ from typing import Sequence
 import httpx
 from sqlalchemy.orm import Session
 
-from relic_qa.configs import EmbedderConfig
 from relic_qa.types import Embedder
 from relic_qa.vector_db.chroma import ChromaCollections
 
@@ -42,6 +41,31 @@ async def ingest_downloadable_files(
     stored_files = await file_indexer.build_index(
         filenames=[file.filename for file in files],
         file_dir=Path(temp_dir.name),
+        db=db,
+        collections=collections,
+    )
+
+    return stored_files
+
+
+async def ingest_local_dir(
+    target_dir: Path,
+    embedder: Embedder,
+    db: Session,
+    collections: ChromaCollections,
+) -> Sequence[StoredFile]:
+
+    filenames = [
+        (dir_ / filename).as_posix()
+        for dir_, _subdirs, filenames in target_dir.walk()
+        for filename in filenames
+    ]
+
+    file_indexer = FileIndexer(GenericTextSpanExtractor(), embedder)
+
+    stored_files = await file_indexer.build_index(
+        filenames=filenames,
+        file_dir=target_dir,
         db=db,
         collections=collections,
     )

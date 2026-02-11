@@ -47,7 +47,7 @@ class Rag:
     def _get_chunks(
         self, query_result: QueryResult[EmbeddingMetadata]
     ) -> Sequence[str]:
-        metadatas = query_result.metadatas  ############## TODO: 把確切的 chunk 放進去
+        metadatas = query_result.metadatas
         if metadatas is None:
             # error of chroma
             raise RuntimeError("documents not in chroma query results")
